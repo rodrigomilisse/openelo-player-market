@@ -88,6 +88,11 @@ class Variant:
     minutes_strength: bool = False    # credit each match at the strength of the club where it was earned
     strength_d: float = 400.0         # the credit doubles every strength_d points of that club's rating
     strength_r0: float = 2000.0
+    strength_relative: bool = False
+    nt_skip_injured: bool = False
+    weighted_reference: bool = False
+    per_match_reference: bool = False
+    nt_window_injury: bool = False   # in an international window, matches after one he played and then left the squad count as injury  # reference = the top players' share in that same match (missed matches drop out of both sides)  # squad reference weighted by the same match weights as the player's share     # a national match he missed while out of every club squad (±14 days) is left out, not counted as 0   # factor against his current club's rating instead of strength_r0
     goal_scaling: str = ""            # tokens joined by +: club (his club's rating), opp (the opposition's), comp (competition weight)
     goal_d: float = 400.0
     goal_r0: float = 2000.0
@@ -286,6 +291,50 @@ class Context:
         before = schedule[schedule.day < day]
         return float(before.rating.iloc[-1] + before.swing.iloc[-1]) if len(before) else None
 
+    def match_reference_at(self, team: int, day: int, top: int, rule: str, credit: float) -> float:
+        """The share of the club's `top` most-used players (365 days before) in the match on `day`."""
+        cache = self.__dict__.setdefault("_mref", {})
+        key = (team, day, top, rule, credit)
+        if key in cache:
+            return cache[key]
+        group = self.played_for(rule, credit).get(team)
+        if group is None:
+            cache[key] = 0.4; return 0.4
+        g = group[(group.day >= day - 365) & (group.day < day)]
+        best = g.groupby("player_id").share.sum().nlargest(top or 10 ** 6).index
+        if len(best) == 0:
+            cache[key] = 0.4; return 0.4
+        today = group[(group.day == day) & group.player_id.isin(best)]
+        value = float(today.share.sum()) / len(best)
+        cache[key] = value
+        return value
+
+    def weighted_squad_mean_at(self, team: int, day: int, top: int, rule: str, credit: float, big_game: bool, power: float) -> float:
+        """The squad reference with each match weighted like the player's share: importance ** power,
+        × 2 (1 − expected) with big_game. The `top` players by share over the 365 days before `day`."""
+        cache = self.__dict__.setdefault("_wref", {})
+        key = (team, day, top, rule, credit, big_game, power)
+        if key in cache:
+            return cache[key]
+        group = self.played_for(rule, credit).get(team)
+        sched = self.by_team.get(team)
+        if group is None or sched is None:
+            cache[key] = 0.4; return 0.4
+        m = sched[(sched.day >= day - 365) & (sched.day < day)]
+        if m.empty:
+            cache[key] = 0.4; return 0.4
+        w = m.importance.to_numpy() ** power if "importance" in m else np.ones(len(m))
+        if big_game:
+            w = w * 2.0 * (1.0 - m.expected.to_numpy())
+        wd = dict(zip(m.day, w))
+        g = group[(group.day >= day - 365) & (group.day < day)]
+        best = g.groupby("player_id").share.sum().nlargest(top or 10 ** 6).index
+        g = g[g.player_id.isin(best)]
+        num = float((g.share * g.day.map(wd).fillna(0)).sum())
+        value = num / (len(best) * float(sum(wd.values()))) if len(best) else 0.4
+        cache[key] = value
+        return value
+
     def squad_mean_at(self, team: int, day: int, top: int = 0, rule: str = "minutes", credit: float = 0.0) -> float:
         key = (team, top, rule, credit if rule == "starter_fixed" else 0.0)
         if key not in self.squad_mean:
@@ -409,12 +458,14 @@ class Player:
         self.output_window = deque(maxlen=variant.window)
         self.q_window = deque(maxlen=variant.window)
         self.f_window = deque(maxlen=variant.window)
+        self.r_window = deque(maxlen=variant.window)
         self.g_factors = deque(maxlen=max(variant.output_per_team_match, 1))
         self.weights = deque(maxlen=variant.window)
         self.onpitch_window = deque(maxlen=variant.window)
         self.team = None
         self.last_played = None
         self.last_listed = None
+        self.club_days = []
         self.last_offset_day = None
 
     def rating(self) -> float:
@@ -451,7 +502,16 @@ class Player:
             self.team_window.append((goals * f, assists * f) if listed else (0.0, 0.0))
         if listed and self.v.output != "none":
             importance = getattr(row, "importance", 1.0) if self.v.match_importance else 1.0
-            self.output_window.append((minutes * importance, goals * importance, assists * importance))
+            gf = 1.0                                  # per-90 mode: goals and assists scaled by where they were scored
+            if self.v.goal_scaling and not self.v.output_per_team_match:
+                kinds = self.v.goal_scaling.split("+")
+                if "club" in kinds:
+                    gf *= 2.0 ** ((row.rating - self.v.goal_r0) / self.v.goal_d)
+                if "opp" in kinds:
+                    gf *= 2.0 ** ((row.opp_rating - self.v.goal_r0) / self.v.goal_d)
+                if "comp" in kinds:
+                    gf *= getattr(row, "importance", 1.0) ** self.v.goal_comp_power
+            self.output_window.append((minutes * importance, goals * importance * gf, assists * importance * gf))
         share = self.share_of(min(minutes, row.length) / row.length, started, minutes > 0)
         if self.level is None:
             self.level = row.rating - DEBUTANT_OFFSET
@@ -499,10 +559,13 @@ class Player:
             if self.v.match_importance:
                 weight *= getattr(row, "importance", 1.0) ** self.v.importance_power
             self.weights.append(weight)
+            if self.v.minutes_strength and ref is not None:
+                self.r_window.append((share - ref, row.rating, weight))
         if share > 0:
             self.last_played = row.day
         if listed:
             self.last_listed = row.day
+            self.club_days.append(row.day)
 
     def weighted_evidence(self, row, deviation: float) -> None:
         """A Kalman step on the team's surprise: his deviation from his usual share
@@ -645,7 +708,41 @@ class Player:
             return 0.0
         mine = {c[0]: c for c in calls if c[5] == nation and c[0] >= window[0]}
         total = 0.0
+        counted = len(window)
+        cd = set(self.club_days) if self.v.nt_skip_injured else None
+        sched = context.by_team.get(self.team) if cd is not None else None
+        sdays = sched.day.to_numpy() if sched is not None else np.array([])
+        window_injured = set()
+        if self.v.nt_window_injury:
+            # an international window = his nation's matches with no club match of his club in between
+            sd = context.by_team.get(self.team)
+            cdays = sd.day.to_numpy() if sd is not None else np.array([])
+            groups, cur = [], []
+            for d in window:
+                if cur and ((cdays > cur[-1]) & (cdays < d)).any():
+                    groups.append(cur); cur = []
+                cur.append(int(d))
+            if cur: groups.append(cur)
+            for g in groups:
+                played = False
+                for d in g:
+                    if d in mine:
+                        played = True
+                    elif played:
+                        window_injured.add(d)      # was in the camp, then out of the squad: injured
         for d in window:
+            if d in window_injured:
+                counted -= 1
+                continue
+            if cd is not None and len(sdays):
+                # out of his club's squad for the club matches just before and just after: injured then,
+                # so this international counts for neither selection nor non-selection
+                i = np.searchsorted(sdays, d)
+                before = sdays[i - 1] if i > 0 and d - sdays[i - 1] <= 21 else None
+                after = sdays[i] if i < len(sdays) and sdays[i] < day and sdays[i] - d <= 21 else None   # not across a summer break
+                if (before is None or before not in cd) and (after is None or after not in cd) and (before is not None or after is not None):
+                    counted -= 1
+                    continue
             c = mine.get(int(d))
             if c is None:
                 continue
@@ -659,11 +756,21 @@ class Player:
                 # how far his club sits below the clubs of the team-mates he is picked with
                 strength += self.v.nt_relative * max(0.0, c[4] - c[6]) / 200.0
             total += value * strength
-        return self.v.national_scale * total / len(window)
+        return self.v.national_scale * total / max(counted, 1)
 
     def bonus(self, day: int, context: Context) -> float:
         if self.team is None:
             return 0.0
+        if self.v.minutes_strength and self.v.strength_relative:
+            if not self.r_window:
+                return 0.0
+            sched = context.by_team[self.team]; before = sched[sched.day < day]
+            now = float(before.rating.iloc[-1] + before.swing.iloc[-1]) if len(before) else None
+            if now is None:
+                return 0.0
+            w = np.array([x[2] for x in self.r_window])
+            q = np.array([x[0] * 2.0 ** ((x[1] - now) / self.v.strength_d) for x in self.r_window])
+            return self.v.bonus_scale * float(q @ w / w.sum())
         if self.v.minutes_strength:
             return self.v.bonus_scale * float(np.mean(self.q_window)) if self.q_window else 0.0
         squad = context.squad_mean_at(self.team, day, self.v.squad_top, self.v.share_rule, self.v.sub_credit)
@@ -728,7 +835,12 @@ def series(player_id: int, variant: Variant, context: Context, snapshot_days: li
             ref = None
             if variant.minutes_strength:
                 ref = 1.0 if (variant.gk_reference and state.keeper) else \
-                    context.squad_mean_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit)
+                    (context.match_reference_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit)
+                     if variant.per_match_reference else
+                     context.weighted_squad_mean_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit,
+                                                    variant.big_game, variant.importance_power)
+                     if variant.weighted_reference else
+                     context.squad_mean_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit))
             state.match(row, is_listed, minutes, None if started not in (0, 1) else bool(started), goals, assists, onp, ref)
             own_shares.append((row.day, min(minutes, row.length) / row.length, row.team_id))
         if state.level is None:
