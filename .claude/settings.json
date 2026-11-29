@@ -1,7 +1,13 @@
 {
   "permissions": {
     "allow": [
-      "mcp__Figma"
+      "mcp__Figma",
+      "mcp__Figma__*",
+      "mcp__Figma__use_figma",
+      "mcp__Figma__get_screenshot",
+      "mcp__Figma__get_metadata",
+      "mcp__Figma__create_session",
+      "mcp__Figma__create_new_file"
     ],
     "deny": [
       "Write(/frontend/web/.publish-approved)",
