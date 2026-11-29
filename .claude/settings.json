@@ -1,5 +1,8 @@
 {
   "permissions": {
+    "allow": [
+      "mcp__Figma"
+    ],
     "deny": [
       "Write(/frontend/web/.publish-approved)",
       "Edit(/frontend/web/.publish-approved)"
