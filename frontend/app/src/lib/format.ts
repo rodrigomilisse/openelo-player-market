@@ -1,0 +1,27 @@
+// Money is kept in whole hundredths of a credit (integers) and formatted by integer division
+// and remainder, never by float arithmetic. Mock quotes arrive as floats; toCents rounds once at the edge.
+export const MINUS = '−';
+export const toCents = (credits: number): number => Math.round(credits * 100);
+
+const group = (n: number): string => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+export function money(cents: number): string {
+  const sign = cents < 0 ? MINUS : '';
+  const abs = Math.abs(Math.trunc(cents));
+  return `${sign}${group(Math.floor(abs / 100))}.${String(abs % 100).padStart(2, '0')}`;
+}
+export const signedMoney = (cents: number): string => (cents > 0 ? `+${money(cents)}` : money(cents));
+
+export const int = (n: number): string => (n < 0 ? MINUS : '') + group(Math.abs(Math.round(n)));
+export const signedInt = (n: number): string => (n > 0 ? `+${int(n)}` : n === 0 ? '0' : int(n));
+
+export function shares(n: number): string { return `${int(n)} ${Math.abs(n) === 1 ? 'share' : 'shares'}`; }
+
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const DATE_Y = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+export const day = (iso: string): string => DATE.format(new Date(`${iso}T00:00:00Z`));
+export const dayYear = (iso: string): string => DATE_Y.format(new Date(`${iso}T00:00:00Z`));
+export const month = (iso: string): string => new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+
+export const tone = (n: number): 'up' | 'down' | 'flat' => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
+export const arrow = (n: number): string => (n > 0 ? '↑' : n < 0 ? '↓' : '');
