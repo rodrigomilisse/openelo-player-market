@@ -67,6 +67,7 @@ export function Rankings({ preset }: { preset?: 'watching' | 'leagues' }) {
     .sort((a: any, b: any) => SORTS[sort][1](b) - SORTS[sort][1](a));
   const market = ['price', 'rising', 'value'].includes(sort);
   const [sheet, setSheet] = useState(false);
+  const [openLeague, setOpenLeague] = useState('');
   const active = [league, club, pos, age].filter(Boolean).length + (watched ? 1 : 0) + (mine ? 1 : 0);
   const clear = () => { setLeague(''); setClub(''); setPos(''); setAge(''); setWatched(false); setMine(false); };
   const controls = (k: string) => (<>
@@ -80,7 +81,7 @@ export function Rankings({ preset }: { preset?: 'watching' | 'leagues' }) {
   </>);
   return (
     <div className="page">
-      <div className="head"><div><h1>{watched ? 'Players you watch' : 'Rankings'}</h1><p className="sub">{what === 'players' ? 'Every rated player. Change what you rank by, and filter.' : what === 'clubs' ? 'Every club by its current rating.' : 'Leagues by their clubs’ average rating.'}</p></div></div>
+      <div className="head"><div><h1>{watched ? 'Players you watch' : 'Rankings'}</h1><p className="sub">{what === 'players' ? 'Every rated player. Change what you rank by, and filter.' : what === 'clubs' ? 'Every club by its current rating.' : 'Leagues ranked by their clubs’ average rating. Select one to see its clubs.'}</p></div></div>
       <Segmented label="What to rank" value={what} onChange={(v) => { setWhat(v); setLimit(60); }} options={[{ value: 'players', label: 'Players' }, { value: 'clubs', label: 'Clubs' }, { value: 'leagues', label: 'Leagues' }]} />
       {what === 'players' && (<>
         <div className="filters" role="group" aria-label="Find and rank">
@@ -112,14 +113,20 @@ export function Rankings({ preset }: { preset?: 'watching' | 'leagues' }) {
         <table><thead><tr><th>#</th><th>Club</th><th className="hide-phone">League</th><th className="num">Rating</th><th className="num">Last match</th><th className="num hide-phone">Points</th></tr></thead>
           <tbody>{clubsAll.map((c: any) => <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.rank}</td><td><a href={href.club(c.id)}>{c.name}</a></td><td className="hide-phone muted">{c.league.name}</td><td className="num rating">{int(c.rating)}</td><td className="num"><Change v={c.week} fmt={signedInt} /></td><td className="num hide-phone">{c.points}</td></tr>)}</tbody></table>)}
       {what === 'leagues' && (<>
-        <p className="small muted">Comparing leagues needs results between them; in this preview they are simulated.</p>
-        {L.leagues.map((l: any) => (
-          <section key={l.id} className="section" aria-labelledby={`lg-${l.id}`}>
-            <h2 id={`lg-${l.id}`}>{l.name} <span className="muted small" style={{ fontWeight: 400 }}>{l.country}, average {int(l.rating)}</span></h2>
-            <p className="small muted hide-phone">The table in order. By rating is where each club would sit if the table followed its OpenElo.</p>
-            <table><thead><tr><th>Table</th><th>Club</th><th className="num">Rating</th><th className="num hide-phone">By rating</th><th className="num">Points</th><th className="num hide-phone">Goal difference</th></tr></thead>
-              <tbody>{l.clubs.slice().sort((a: any, b: any) => a.table - b.table).map((c: any) => { const rr = l.clubs.slice().sort((a: any, b: any) => b.rating - a.rating).findIndex((x: any) => x.id === c.id) + 1; return <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.table}</td><td><a href={href.club(c.id)}>{c.name}</a></td><td className="num rating">{int(c.rating)}</td><td className="num hide-phone">{ordinal(rr)}</td><td className="num">{c.points}</td><td className="num hide-phone">{c.gd > 0 ? `+${c.gd}` : c.gd < 0 ? `${MINUS}${-c.gd}` : 0}</td></tr>; })}</tbody></table>
-          </section>))}
+        <table><thead><tr><th>#</th><th>League</th><th className="hide-phone">Country</th><th className="num">Average rating</th><th className="num hide-phone">Clubs</th><th className="hide-phone">Strongest club</th><th className="num"><span className="sr">Show clubs</span></th></tr></thead>
+          <tbody>{L.leagues.slice().sort((x: any, y: any) => y.rating - x.rating).map((l: any, i: number) => { const top = l.clubs.slice().sort((x: any, y: any) => y.rating - x.rating)[0]; const isOpen = openLeague === l.id; return [
+            <tr key={l.id} className="row" onClick={() => setOpenLeague(isOpen ? '' : l.id)}>
+              <td className="faint">{i + 1}</td><td><button type="button" className="link" style={{ textDecoration: 'none' }} aria-expanded={isOpen} aria-controls={`lg-${l.id}`}>{l.name}</button><span className="tiny faint hide-desk" style={{ display: 'block' }}>{l.country}, {l.clubs.length} clubs</span></td>
+              <td className="hide-phone muted">{l.country}</td><td className="num rating">{int(l.rating)}</td><td className="num hide-phone">{l.clubs.length}</td>
+              <td className="hide-phone"><a className="link" href={href.club(top.id)}>{top.name}</a> <span className="rating small">{int(top.rating)}</span></td>
+              <td className="num muted small">{isOpen ? 'Hide clubs' : 'Show clubs'}</td>
+            </tr>,
+            isOpen && <tr key={l.id + '-clubs'}><td colSpan={7} style={{ padding: '4px 0 20px' }} id={`lg-${l.id}`}>
+              <table><thead><tr><th>Table</th><th>Club</th><th className="num">Rating</th><th className="num hide-phone">By rating</th><th className="num">Points</th><th className="num hide-phone">Goal difference</th></tr></thead>
+                <tbody>{l.clubs.slice().sort((x: any, y: any) => x.table - y.table).map((c: any) => { const rr = l.clubs.slice().sort((x: any, y: any) => y.rating - x.rating).findIndex((x: any) => x.id === c.id) + 1; return <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.table}</td><td><a href={href.club(c.id)}>{c.name}</a></td><td className="num rating">{int(c.rating)}</td><td className="num hide-phone">{ordinal(rr)}</td><td className="num">{c.points}</td><td className="num hide-phone">{c.gd > 0 ? `+${c.gd}` : c.gd < 0 ? `${MINUS}${-c.gd}` : 0}</td></tr>; })}</tbody></table>
+              <p className="tiny faint hide-phone" style={{ marginTop: 8 }}>By rating is where each club would sit if the table followed its OpenElo.</p>
+            </td></tr>]; })}</tbody></table>
+        <p className="small muted">Comparing leagues needs results between them, from European competitions; in this preview they are simulated.</p>
       </>)}
     </div>
   );
