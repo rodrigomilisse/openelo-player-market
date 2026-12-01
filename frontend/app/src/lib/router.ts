@@ -15,6 +15,13 @@ export const href = {
   week: '#week', rankings: '#rankings', watching: '#watching', leagues: '#leagues', portfolio: '#portfolio', about: '#about',
   player: (id: string) => `#player-${id}`, club: (id: string) => `#club-${id}`, compare: (a?: string, b?: string) => `#compare-${a ?? ''}--${b ?? ''}`,
 };
+let depth = 0;
+/* Every in-app link goes through here, so a link to the page you're on still scrolls to the top. */
+export function navigate(to: string) {
+  if (to === location.hash || (to === '#week' && !location.hash)) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  depth += 1; location.hash = to;
+}
+export function back() { if (depth > 0) { depth -= 1; history.back(); } else location.hash = '#rankings'; }
 export function useRoute() {
   const [r, setR] = useState(() => parse(location.hash));
   useEffect(() => { const on = () => { setR(parse(location.hash)); window.scrollTo({ top: 0 }); document.querySelector('main')?.focus({ preventScroll: true }); }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);

@@ -1,60 +1,46 @@
 import { useMemo, useState } from 'react';
 import { Chart } from '../components/Chart';
-import { Live } from '../components/Live';
-import { Change, Segmented, Spark } from '../components/ui';
+import { Change, Segmented, Sheet } from '../components/ui';
+import { Back } from '../components/Back';
 import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek } from '../lib/data';
-import { credits, day, int, MINUS, ordinal, signedCredits, signedInt } from '../lib/format';
+import { credits, day, int, MINUS, ordinal, signedInt } from '../lib/format';
 import { useMedia } from '../lib/prefs';
-import { href } from '../lib/router';
+import { href, navigate } from '../lib/router';
 import { useWallet } from '../lib/store';
-import { useLivePrice } from './Player';
 
-const go = (h: string) => () => { location.hash = h; };
+const go = (h: string) => (e: { target: EventTarget }) => { if (!(e.target as Element).closest('a')) navigate(h); };
 
-/* ---------------- This week ---------------- */
-function MoverList({ title, list, intro }: { title: string; list: any[]; intro?: string }) {
+/* ---------------- This week: who rose and who fell, players by default, clubs on request ---------------- */
+function MoverList({ title, list, kind }: { title: string; list: any[]; kind: 'players' | 'clubs' }) {
   return (
     <section className="section" aria-label={title}>
-      <h2>{title}</h2>{intro && <p className="intro">{intro}</p>}
+      <h2>{title}</h2>
+      {list.length === 0 ? <p className="empty">Nobody this matchday.</p> : (
       <ul className="rows">{list.map((x) => (
-        <li key={x.id}><a className="row" href={x.clubId ? href.player(x.id) : href.club(x.id)} style={{ gridTemplateColumns: 'minmax(0,1fr) auto 56px' }}>
+        <li key={x.id}><a className="row" href={kind === 'players' ? href.player(x.id) : href.club(x.id)} style={{ gridTemplateColumns: 'minmax(0,1fr) auto 56px' }}>
           <span>{x.name}<span className="tiny faint" style={{ display: 'block' }}>{x.club ? `${x.club}. ` : ''}{x.note}</span></span>
           <span className="rating small">{int(x.rating)}</span><span className="num"><Change v={x.change} fmt={signedInt} /></span>
-        </a></li>))}</ul>
+        </a></li>))}</ul>)}
     </section>
   );
 }
 export function Week() {
   const w = useMemo(() => getWeek(), []);
-  const star = useMemo(() => getPlayer(w.story.playerId), [w]);
-  const mk = useMemo(() => getMarket().players.slice().sort((a: any, b: any) => b.week - a.week), []);
-  const price = useLivePrice(star.price[star.price.length - 1].price);
-  const desk = useMedia('(min-width: 900px)');
+  const [kind, setKind] = useState<'players' | 'clubs'>('players');
+  const risers = kind === 'players' ? w.risers : w.clubs.filter((c: any) => c.change > 0).sort((a: any, b: any) => b.change - a.change);
+  const fallers = kind === 'players' ? w.fallers : w.clubs.filter((c: any) => c.change < 0).sort((a: any, b: any) => a.change - b.change);
   return (
     <div className="page">
-      <div className="head"><div><p className="muted">Matchday {w.matchday}, ratings as of {day(w.asOf)}</p><h1>This week</h1></div></div>
-      <section className="halves" aria-label="The biggest climb">
-        <p className="bridge">The matchday’s biggest move, and what fans are paying for it</p>
-        <div className="half player">
-          <div><p className="lab">The player</p><h2 style={{ fontSize: 26, marginTop: 4 }}><a className="link" href={href.player(star.id)}>{w.story.title}</a></h2><p className="muted" style={{ marginTop: 8, maxWidth: '52ch' }}>{w.story.text}</p></div>
-          <Chart dates={star.history.map((h: any) => h.date)} height={desk ? 140 : 120} fmt={int} area={false} ticks={3} series={[{ name: 'OpenElo', values: star.history.map((h: any) => h.rating), color: 'var(--rating)' }]} label={`${star.name}'s rating over the season, now ${int(star.rating)}.`} />
-        </div>
-        <div className="half share">
-          <div><p className="lab">His share, live price <span className="mocknote">Simulated</span></p><span className="big"><Live value={price} /></span><p className="small muted" style={{ marginTop: 8 }}>credits a share. <a className="link" href={href.player(star.id)}>Open {star.shortName}</a> to buy or sell.</p></div>
-          <Chart dates={star.history.map((h: any) => h.date)} height={desk ? 140 : 120} fmt={(v) => credits(v)} series={[{ name: 'Price', values: star.price.map((x: any) => x.price), color: 'var(--up)' }]} label={`${star.name}'s share price over the season.`} />
-        </div>
-      </section>
-      <div className="cols">
-        <MoverList title="Biggest risers" list={w.risers} />
-        <MoverList title="Biggest fallers" list={w.fallers} />
+      <div className="head">
+        <div><h1>This week</h1><p className="sub">Matchday {w.matchday}. Ratings as of {day(w.asOf)}.</p></div>
+        <div className="actions"><label className="sr" htmlFor="wk-kind">Show</label>
+          <select id="wk-kind" value={kind} onChange={(e) => setKind(e.target.value as 'players' | 'clubs')}><option value="players">Players</option><option value="clubs">Clubs</option></select></div>
       </div>
       <div className="cols">
-        <MoverList title="The top ten" list={w.top} />
-        <MoverList title="Clubs that moved" list={w.clubs} intro="A club’s move carries every one of its players with it." />
+        <MoverList title="Biggest risers" list={risers} kind={kind} />
+        <MoverList title="Biggest fallers" list={fallers} kind={kind} />
       </div>
-      <section className="section" aria-labelledby="pm"><h2 id="pm">Prices that moved most</h2><p className="intro">Simulated prices on play credits. Ratings above are what pay out.</p>
-        <ul className="rows">{mk.slice(0, 5).map((m: any) => <li key={m.id}><a className="row" href={href.player(m.id)} style={{ gridTemplateColumns: 'minmax(0,1fr) 72px 70px 64px' }}><span>{m.name}<span className="tiny faint" style={{ display: 'block' }}>{m.club}</span></span><Spark values={m.spark} /><span className="num">{credits(m.price)}</span><span className="num"><Change v={m.week} fmt={(v) => signedCredits(v)} /></span></a></li>)}</ul>
-      </section>
+      <p className="small muted">The highest rated are in <a className="link" href={href.rankings}>Rankings</a>.</p>
     </div>
   );
 }
@@ -80,21 +66,33 @@ export function Rankings({ preset }: { preset?: 'watching' | 'leagues' }) {
     && (!age || (age === 'u21' ? p.age <= 21 : age === '22-27' ? p.age >= 22 && p.age <= 27 : p.age >= 28)) && (!watched || w.watch.includes(p.id)) && (!mine || (w.positions[p.id]?.shares ?? 0) > 0))
     .sort((a: any, b: any) => SORTS[sort][1](b) - SORTS[sort][1](a));
   const market = ['price', 'rising', 'value'].includes(sort);
+  const [sheet, setSheet] = useState(false);
+  const active = [league, club, pos, age].filter(Boolean).length + (watched ? 1 : 0) + (mine ? 1 : 0);
+  const clear = () => { setLeague(''); setClub(''); setPos(''); setAge(''); setWatched(false); setMine(false); };
+  const controls = (k: string) => (<>
+    <label className="sr" htmlFor={`f-l-${k}`}>League</label><select id={`f-l-${k}`} value={league} onChange={(e) => { setLeague(e.target.value); setClub(''); }}><option value="">All leagues</option>{leagues.map((l) => <option key={l}>{l}</option>)}</select>
+    <label className="sr" htmlFor={`f-c-${k}`}>Club</label><select id={`f-c-${k}`} value={club} onChange={(e) => setClub(e.target.value)}><option value="">All clubs</option>{clubsIn.map((c) => <option key={c}>{c}</option>)}</select>
+    <label className="sr" htmlFor={`f-p-${k}`}>Position</label><select id={`f-p-${k}`} value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{['Goalkeeper', 'Defender', 'Midfielder', 'Forward'].map((x) => <option key={x}>{x}</option>)}</select>
+    <label className="sr" htmlFor={`f-a-${k}`}>Age</label><select id={`f-a-${k}`} value={age} onChange={(e) => setAge(e.target.value)}><option value="">All ages</option><option value="u21">21 and under</option><option value="22-27">22 to 27</option><option value="28">28 and over</option></select>
+    <label className="check"><input type="checkbox" checked={watched} onChange={(e) => setWatched(e.target.checked)} />Watched only</label>
+    <label className="check"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />I hold</label>
+    {active > 0 && k === 'd' && <button type="button" className="link small" onClick={clear}>Clear filters</button>}
+  </>);
   return (
     <div className="page">
       <div className="head"><div><h1>{watched ? 'Players you watch' : 'Rankings'}</h1><p className="sub">{what === 'players' ? 'Every rated player. Change what you rank by, and filter.' : what === 'clubs' ? 'Every club by its current rating.' : 'Leagues by their clubs’ average rating.'}</p></div></div>
       <Segmented label="What to rank" value={what} onChange={(v) => { setWhat(v); setLimit(60); }} options={[{ value: 'players', label: 'Players' }, { value: 'clubs', label: 'Clubs' }, { value: 'leagues', label: 'Leagues' }]} />
       {what === 'players' && (<>
-        <div className="filters" role="group" aria-label="Rank and filter">
-          <label className="sr" htmlFor="f-sort">Rank by</label><select id="f-sort" value={sort} onChange={(e) => setSort(e.target.value)}>{Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>Rank by {l === "OpenElo" ? l : l.toLowerCase()}</option>)}</select>
-          <label className="sr" htmlFor="f-q">Filter by name</label><input id="f-q" type="search" placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
-          <label className="sr" htmlFor="f-l">League</label><select id="f-l" value={league} onChange={(e) => { setLeague(e.target.value); setClub(''); }}><option value="">All leagues</option>{leagues.map((l) => <option key={l}>{l}</option>)}</select>
-          <label className="sr" htmlFor="f-c">Club</label><select id="f-c" value={club} onChange={(e) => setClub(e.target.value)}><option value="">All clubs</option>{clubsIn.map((c) => <option key={c}>{c}</option>)}</select>
-          <label className="sr" htmlFor="f-p">Position</label><select id="f-p" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{['Goalkeeper', 'Defender', 'Midfielder', 'Forward'].map((x) => <option key={x}>{x}</option>)}</select>
-          <label className="sr" htmlFor="f-a">Age</label><select id="f-a" value={age} onChange={(e) => setAge(e.target.value)}><option value="">All ages</option><option value="u21">21 and under</option><option value="22-27">22 to 27</option><option value="28">28 and over</option></select>
-          <label className="check"><input type="checkbox" checked={watched} onChange={(e) => setWatched(e.target.checked)} />Watched only</label>
-          <label className="check"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />I hold</label>
+        <div className="filters" role="group" aria-label="Find and rank">
+          <label className="sr" htmlFor="f-q">Filter by name</label><input id="f-q" type="search" placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" style={{ flex: '1 1 200px' }} />
+          <label className="sr" htmlFor="f-sort">Rank by</label><select id="f-sort" value={sort} onChange={(e) => setSort(e.target.value)} style={{ flex: '0 1 auto' }}>{Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>Rank by {l === 'OpenElo' ? l : l.toLowerCase()}</option>)}</select>
+          <button type="button" className="btn press hide-desk" onClick={() => setSheet(true)}>Filters{active ? ` (${active})` : ''}</button>
         </div>
+        <div className="filters hide-phone" role="group" aria-label="Filters">{controls('d')}</div>
+        <Sheet open={sheet} onClose={() => setSheet(false)} title="Filters">
+          <div className="stack">{controls('m')}</div>
+          <div className="filters" style={{ marginTop: 16 }}><button type="button" className="btn press" onClick={clear}>Clear all</button><button type="button" className="btn primary press" style={{ flex: 1 }} onClick={() => setSheet(false)}>Show {int(list.length)} {list.length === 1 ? 'player' : 'players'}</button></div>
+        </Sheet>
         <p className="small muted">{int(list.length)} {list.length === 1 ? 'player' : 'players'}{market ? '. Prices are simulated on play credits.' : ''}</p>
         {list.length === 0 ? <p className="empty">{watched ? 'You’re not watching anyone yet. Open a player and press Watch to follow him here.' : mine ? 'You don’t hold any shares yet. Open a player to buy some.' : 'No player matches these filters. Clear one to see more.'}</p> : (
           <div style={{ overflowX: 'auto' }}><table>
@@ -102,7 +100,7 @@ export function Rankings({ preset }: { preset?: 'watching' | 'leagues' }) {
             <tbody>{list.slice(0, limit).map((p: any, i: number) => (
               <tr key={p.id} className="row" onClick={go(href.player(p.id))}>
                 <td className="faint">{sort === 'rating' && !q && !league && !club && !pos && !age && !watched && !mine ? p.rank : i + 1}</td>
-                <td><a href={href.player(p.id)} onClick={(e) => e.stopPropagation()}>{p.name}</a><span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, {p.club}</span></span></td>
+                <td><a href={href.player(p.id)}>{p.name}</a><span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, {p.club}</span></span></td>
                 <td className="hide-phone muted">{p.club}</td>
                 <td className="num rating">{int(p.rating)}</td><td className="num hide-phone"><Change v={p.week} fmt={signedInt} /></td><td className="num hide-phone"><Change v={p.season} fmt={signedInt} /></td>
                 <td className="num">{market ? credits(p.price) : p.age}</td><td className="num hide-phone">{market ? p.payoutDay.toFixed(4) : credits(p.price)}</td>
@@ -112,14 +110,14 @@ export function Rankings({ preset }: { preset?: 'watching' | 'leagues' }) {
       </>)}
       {what === 'clubs' && (
         <table><thead><tr><th>#</th><th>Club</th><th className="hide-phone">League</th><th className="num">Rating</th><th className="num">Last match</th><th className="num hide-phone">Points</th></tr></thead>
-          <tbody>{clubsAll.map((c: any) => <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.rank}</td><td><a href={href.club(c.id)} onClick={(e) => e.stopPropagation()}>{c.name}</a></td><td className="hide-phone muted">{c.league.name}</td><td className="num rating">{int(c.rating)}</td><td className="num"><Change v={c.week} fmt={signedInt} /></td><td className="num hide-phone">{c.points}</td></tr>)}</tbody></table>)}
+          <tbody>{clubsAll.map((c: any) => <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.rank}</td><td><a href={href.club(c.id)}>{c.name}</a></td><td className="hide-phone muted">{c.league.name}</td><td className="num rating">{int(c.rating)}</td><td className="num"><Change v={c.week} fmt={signedInt} /></td><td className="num hide-phone">{c.points}</td></tr>)}</tbody></table>)}
       {what === 'leagues' && (<>
         <p className="small muted">Comparing leagues needs results between them; in this preview they are simulated.</p>
         {L.leagues.map((l: any) => (
           <section key={l.id} className="section" aria-labelledby={`lg-${l.id}`}>
             <h2 id={`lg-${l.id}`}>{l.name} <span className="muted small" style={{ fontWeight: 400 }}>{l.country}, average {int(l.rating)}</span></h2>
             <table><thead><tr><th>Table</th><th>Club</th><th className="num">Rating</th><th className="num hide-phone">Rating rank</th><th className="num">Points</th><th className="num hide-phone">Goal difference</th></tr></thead>
-              <tbody>{l.clubs.slice().sort((a: any, b: any) => a.table - b.table).map((c: any) => { const rr = l.clubs.slice().sort((a: any, b: any) => b.rating - a.rating).findIndex((x: any) => x.id === c.id) + 1; return <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.table}</td><td><a href={href.club(c.id)} onClick={(e) => e.stopPropagation()}>{c.name}</a></td><td className="num rating">{int(c.rating)}</td><td className="num hide-phone">{ordinal(rr)}{rr < c.table ? <span className="up"> stronger than its place</span> : rr > c.table ? <span className="down"> weaker than its place</span> : ''}</td><td className="num">{c.points}</td><td className="num hide-phone">{c.gd > 0 ? `+${c.gd}` : c.gd < 0 ? `${MINUS}${-c.gd}` : 0}</td></tr>; })}</tbody></table>
+              <tbody>{l.clubs.slice().sort((a: any, b: any) => a.table - b.table).map((c: any) => { const rr = l.clubs.slice().sort((a: any, b: any) => b.rating - a.rating).findIndex((x: any) => x.id === c.id) + 1; return <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.table}</td><td><a href={href.club(c.id)}>{c.name}</a></td><td className="num rating">{int(c.rating)}</td><td className="num hide-phone">{ordinal(rr)}{rr < c.table ? <span className="up"> stronger than its place</span> : rr > c.table ? <span className="down"> weaker than its place</span> : ''}</td><td className="num">{c.points}</td><td className="num hide-phone">{c.gd > 0 ? `+${c.gd}` : c.gd < 0 ? `${MINUS}${-c.gd}` : 0}</td></tr>; })}</tbody></table>
           </section>))}
       </>)}
     </div>
@@ -134,6 +132,7 @@ export function Club({ id }: { id: string }) {
   const results = [...c.matches].reverse();
   return (
     <div className="page">
+      <Back />
       <div className="head"><div><h1>{c.name}</h1><p className="sub">{c.league.name}. {ordinal(c.rank.table)} in the table with {c.rank.points} points.</p></div></div>
       <div className="halves">
         <p className="bridge">A club’s rating is where every one of its players starts</p>
@@ -171,6 +170,7 @@ export function Compare({ a, b }: { a?: string; b?: string }) {
     <select id={`cmp-${which}`} value={cur.id} onChange={(e) => set(which, e.target.value)}>{R.slice(0, 400).map((p: any) => <option key={p.id} value={p.id}>{p.name}, {p.club} ({int(p.rating)})</option>)}{!R.slice(0, 400).some((p: any) => p.id === cur.id) && <option value={cur.id}>{cur.name}</option>}</select></>);
   return (
     <div className="page">
+      <Back />
       <div className="head"><div><h1>Compare two players</h1><p className="sub">Part by part, and their seasons side by side.</p></div></div>
       <div className="filters">{pick('a', A)}<span className="muted">and</span>{pick('b', B)}</div>
       <p className="small" style={{ fontSize: 18 }}><a className="link" href={href.player(A.id)}>{A.name}</a> is rated <b className="rating">{int(A.rating)}</b>, {gap === 0 ? 'level with' : `${int(Math.abs(gap))} ${gap > 0 ? 'above' : 'below'}`} <a className="link" href={href.player(B.id)}>{B.name}</a> at <b>{int(B.rating)}</b>.</p>

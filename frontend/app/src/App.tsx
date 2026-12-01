@@ -6,11 +6,12 @@ import { Club, Compare, Rankings, Week } from './pages/Browse';
 import { Player } from './pages/Player';
 import { Portfolio } from './pages/Portfolio';
 import { useTheme } from './lib/prefs';
-import { href, useRoute } from './lib/router';
+import { href, navigate, useRoute } from './lib/router';
 
 function Page() {
   const route = useRoute(); const [theme, setTheme] = useTheme(); const [palette, setPalette] = useState(false);
   useEffect(() => { const k = (e: KeyboardEvent) => { const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement; if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); setPalette(true); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  useEffect(() => { const c = (e: MouseEvent) => { const a = (e.target as Element).closest?.('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; const h = a.getAttribute('href')!; if (h === '#main') return; e.preventDefault(); navigate(h); }; document.addEventListener('click', c); return () => document.removeEventListener('click', c); }, []);
   let body;
   switch (route.page) {
     case 'week': body = <Week />; break;

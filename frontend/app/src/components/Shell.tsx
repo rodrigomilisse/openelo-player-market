@@ -21,7 +21,7 @@ export const Svg = ({ d }: { d: ReactNode }) => <svg viewBox="0 0 24 24" fill="n
 
 const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
   [href.week, 'This week', 'week', ['week']],
-  [href.rankings, 'Rankings', 'rank', ['rankings', 'watching', 'leagues', 'player', 'club', 'compare']],
+  [href.rankings, 'Rankings', 'rank', ['rankings', 'watching', 'leagues']],
   [href.portfolio, 'Portfolio', 'wallet', ['portfolio']],
 ];
 const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.about, 'How it works and about']];
@@ -109,9 +109,8 @@ export function Footer() {
   const join = (e: FormEvent) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) { toast('That email address looks incomplete. Check it and try again.'); return; } setEmail(''); toast('You’re on the list. This preview keeps it in your browser only, until the waitlist opens.'); };
   return (
     <footer className="foot">
-      <div><b className="mark" style={{ color: 'var(--ink)' }}>OpenElo</b><p style={{ marginTop: 6 }}>Open player ratings from match results and minutes played. <span className="mocknote">Mock data</span> Every player, club and price here is fictional; trading uses play credits.</p></div>
-      <form onSubmit={join} aria-label="Join the waitlist"><label htmlFor="wl" className="sr">Email</label><input id="wl" type="text" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn primary press" type="submit">Join the waitlist</button></form>
-      <nav aria-label="About"><a className="link" href={href.about}>How it works</a><a className="link" href={`${href.about}`}>Terms and privacy</a><a className="link" href={href.leagues}>Leagues</a></nav>
+      <div className="about"><b className="mark" style={{ color: 'var(--ink)' }}>OpenElo</b><p>Open player ratings from match results and minutes played. Every player, club and price here is fictional, and trading uses play credits.</p><nav aria-label="About"><a className="link" href={href.about}>How it works</a><a className="link" href={href.about}>Terms and privacy</a></nav></div>
+      <form onSubmit={join} aria-label="Join the waitlist"><label htmlFor="wl" className="small">Hear when the market opens</label><span className="wl"><input id="wl" type="text" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn primary press" type="submit">Join</button></span></form>
     </footer>
   );
 }

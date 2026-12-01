@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Back } from '../components/Back';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
@@ -139,6 +140,7 @@ export function Player({ id }: { id: string }) {
   const matches = [...p.matches].reverse();
   return (
     <div className="page">
+      <Back />
       <div className="head">
         <div><h1>{p.name}</h1><p className="sub">{p.position} at <a className="link" href={href.club(p.club.id)}>{p.club.name}</a>, {p.age}, {p.nation}</p></div>
         <div className="actions">
@@ -197,7 +199,7 @@ export function Player({ id }: { id: string }) {
             </section>)}
           <section className="section" aria-labelledby="bk-t"><h3 id="bk-t">Who is buying and selling</h3>
             <ul className="book" aria-label="Fans selling, highest first">{book.asks.slice(0, 4).reverse().map((a: any) => <li key={a.price}><i style={{ width: `${Math.min(100, a.shares * 1.5)}%`, background: 'var(--down-soft)' }} /><span className="down">{credits(a.price)}</span><span className="muted">{int(a.shares)} shares</span></li>)}</ul>
-            <p className="mid book"><span>Last {credits(book.price)}</span><span>New shares {credits(book.newShare)}, any amount</span></p>
+            <p className="book-mid"><span>Last {credits(book.price)}</span><span>New shares {credits(book.newShare)}, any amount</span></p>
             <ul className="book" aria-label="Fans buying, highest first">{book.bids.slice(0, 4).map((b: any) => <li key={b.price}><i style={{ width: `${Math.min(100, b.shares * 1.5)}%`, background: 'var(--up-soft)' }} /><span className="up">{credits(b.price)}</span><span className="muted">{int(b.shares)} shares</span></li>)}</ul>
           </section>
           <section className="section" aria-labelledby="pay-t"><h3 id="pay-t">What you’re paid on</h3>
@@ -205,8 +207,8 @@ export function Player({ id }: { id: string }) {
           </section>
         </section>
       </div>
-      {!desk && <div className="phonebar"><span className="t"><b><Live value={price} /></b>credits a share{pos?.shares ? `, you hold ${int(pos.shares)}` : ''}</span><button type="button" className="btn primary press" onClick={() => setSheet(true)}>Trade</button></div>}
-      <Sheet open={sheet} onClose={() => setSheet(false)} title={`Trade ${p.name}`}><Ticket p={p} book={book} price={price} onDone={() => setSheet(false)} /></Sheet>
+      {!desk && <div className="phonebar"><span className="t"><b><Live value={price} /></b>credits a share{pos?.shares ? `, you hold ${int(pos.shares)}` : ''}</span><button type="button" className="btn primary press" onClick={() => { setSide('share'); setSheet(true); }}>Trade</button></div>}
+      <Sheet open={sheet} onClose={() => setSheet(false)} title={`Trade ${p.name}`}><Ticket p={p} book={book} price={price} onDone={() => { setSheet(false); setSide('share'); setTimeout(() => document.getElementById('pos-t')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); }} /></Sheet>
     </div>
   );
 }
