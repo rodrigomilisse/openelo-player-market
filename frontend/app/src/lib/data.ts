@@ -1,10 +1,17 @@
-// The only data access. Today it reads the fictional mock world; later, the read API.
+// The only data access. Today: the fictional mock world shared with the stadium site. Later: the read API.
 import * as mock from '@mock';
-export type { Player, Book, BuyQuote, SellQuote, SearchHit, Match, Part } from '@mock';
 export const getPlayer = (id: string) => mock.player(id);
+export const getClub = (id: string) => mock.club(id);
+export const getRankings = () => mock.rankings();
+export const getClubs = () => mock.clubs();
+export const getLeagues = () => mock.leagues();
+export const getWeek = () => mock.week();
+export const search = (q: string, n = 8) => mock.search(q, n);
+export const getMarket = () => mock.market();
 export const getBook = (id: string) => mock.book(id);
-export const quoteBuy = (id: string, credits: number) => mock.quote(id, 'buy', credits);
-export const quoteSell = (id: string, shares: number) => mock.quote(id, 'sell', shares);
-export const search = (q: string) => mock.search(q, 8).filter((h) => h.kind === 'player');
+export const getQuote = (id: string, side: 'buy' | 'sell', amount: number) => mock.quote(id, side, amount);
+export const getPool = (extra = 0) => mock.pool(extra);
+export const getProjection = (positions: Record<string, { shares: number }>) => mock.projection(positions);
 export const FEES = mock.FEES;
-export const DEFAULT_PLAYER = 'tiago-mendonca';
+let marketById: Map<string, any> | null = null;
+export const marketOf = (id: string) => { if (!marketById) marketById = new Map(getMarket().players.map((p: any) => [p.id, p])); return marketById.get(id); };
