@@ -16,6 +16,24 @@ npm run build     # type-check, build one self-contained dist/index.html, then d
 
 Open `dist/index.html` directly in a browser to try it.
 
+## Design rules from the owner
+
+These override anything else in this folder, the plan or a skill.
+
+1. **No white backgrounds.** The page and its panels are grey in every theme. Only small elements
+   (an input, the selected tab of a switch) may be a lighter grey. Pure white (`#FFF`) and near-white are out.
+2. **"Like claude.ai" means its design philosophy, not its layout or palette.** OpenElo is a market,
+   not a chat app: no chat sidebar, no message composer, no cream-and-clay palette, no Anthropic type.
+   Take the thinking, not the look. The four parts that matter (1 December 2026):
+   - **Content first, chrome last.** The player and his numbers are the page; navigation, borders and
+     controls recede until needed.
+   - **Calm, no noise.** No decoration, gradients or glow; motion only in answer to something happening.
+   - **Few, obvious actions.** One clear primary action per view, plain labels, the next step evident.
+   - **Warm, human tone.** Copy and type explain rather than shout; not a cold trading terminal.
+3. **Numbers roll when they update.** A changed price spins digit by digit to its new value, with a
+   brief blue (up) or orange (down) tint and arrow, the way betting apps show odds moving. It tells you
+   what changed without words. Kept from the first preview; use it for every live figure.
+
 | Path | What it is |
 |---|---|
 | `src/styles.css` | Tokens for dark (default) and light, the glass finish (`data-surface="glass"`) |
