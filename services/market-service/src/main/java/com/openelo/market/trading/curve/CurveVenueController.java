@@ -3,11 +3,7 @@ package com.openelo.market.trading.curve;
 import com.openelo.market.pricing.ShareService;
 import com.openelo.market.user.IUser;
 
-import java.util.UUID;
-
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,9 +32,17 @@ public class CurveVenueController {
 	record ShareResponse(Id<IAsset> shareId) {
 	}
 
+	record ListRequest(String playerId) {
+	}
+
+	// With a playerId the share is that player's, listed once (ADR-0021 A1.1); without one, a bare
+	// share as before (tests and the dev script).
 	@PostMapping("shares")
 	@ResponseStatus(HttpStatus.CREATED)
-	public ShareResponse list() {
+	public ShareResponse list(@RequestBody(required = false) ListRequest request) {
+		if (request != null && request.playerId() != null && !request.playerId().isBlank()) {
+			return new ShareResponse(shareService.listShare(request.playerId().trim()));
+		}
 		return new ShareResponse(shareService.listShare());
 	}
 
@@ -56,8 +60,5 @@ public class CurveVenueController {
 		curveVenue.redeem(request.userId, request.shareAmount, request.playerShare);
 	}
 
-	@GetMapping("shares/{shareId}/quote")
-	@ResponseStatus(HttpStatus.NOT_IMPLEMENTED)
-	public void quote(@PathVariable UUID shareId) {
-	}
+
 }
