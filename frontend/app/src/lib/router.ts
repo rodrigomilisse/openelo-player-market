@@ -1,0 +1,22 @@
+// Routes live in a plain #name (letters, digits, hyphens) so links survive inside a claude.ai artifact:
+// #week, #rankings, #watching, #portfolio, #about, #player-<id>, #club-<id>, #compare-<a>--<b>.
+import { useEffect, useState } from 'react';
+export type Route = { page: string; id?: string; id2?: string };
+const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'about'];
+export function parse(hash: string): Route {
+  const h = decodeURIComponent(hash.replace(/^#/, ''));
+  if (!h) return { page: 'week' };
+  if (PAGES.includes(h)) return { page: h };
+  for (const p of ['player', 'club']) if (h.startsWith(`${p}-`)) return { page: p, id: h.slice(p.length + 1) };
+  if (h.startsWith('compare')) { const [a, b] = h.slice(8).split('--'); return { page: 'compare', id: a || undefined, id2: b || undefined }; }
+  return { page: 'notfound' };
+}
+export const href = {
+  week: '#week', rankings: '#rankings', watching: '#watching', leagues: '#leagues', portfolio: '#portfolio', about: '#about',
+  player: (id: string) => `#player-${id}`, club: (id: string) => `#club-${id}`, compare: (a?: string, b?: string) => `#compare-${a ?? ''}--${b ?? ''}`,
+};
+export function useRoute() {
+  const [r, setR] = useState(() => parse(location.hash));
+  useEffect(() => { const on = () => { setR(parse(location.hash)); window.scrollTo({ top: 0 }); document.querySelector('main')?.focus({ preventScroll: true }); }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
+  return r;
+}

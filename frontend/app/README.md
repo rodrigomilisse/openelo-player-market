@@ -1,20 +1,33 @@
-# OpenElo app (premium direction, preview)
+# OpenElo app (direction C, "Two sides")
 
-The calmer, finance-grade frontend from `../PREMIUM-PLAN.md`. Today it has one screen: the player
-page with its trade ticket, desktop and phone, in the solid finish (recommended) with a glass
-finish behind a preview switch.
+The calm, finance-grade OpenElo app. Direction C was chosen from the design rounds in `design/directions.html`:
+every page sets the player's rating (warm grey) beside the share's price (cool grey), joined by what links them,
+the daily payout his rating sets. Live figures roll when they change.
 
-**Mock only.** It reads the fictional world in `../web/site/mock.js` and trades play credits kept
-in the browser. Every page says so, and `index.html` is `noindex, nofollow`. It is not deployed;
-the preview is a private claude.ai artifact.
+It has the features of the stadium site (branch `claude/one-app-navigation`), in fewer pages:
+
+| Route | What it holds |
+|---|---|
+| `#week` | The matchday story, risers, fallers, top ten, clubs that moved, prices that moved |
+| `#rankings` | Players, clubs or leagues; rank by OpenElo, last match, season, age, price, rising, payout for the price; filters by name, league, club, position, age; watched only; I hold. `#watching` and `#leagues` open it preset |
+| `#player-<id>` | The player (rating, breakdown, season against his club, what moved him, if he moved, neighbours) and the share (live price, chart with new-share ceiling, buy or sell now or at my price, hold to confirm, your shares, order book, what you're paid on); Watch, Compare, Share |
+| `#club-<id>` | Club rating and ranks, season, results, who carries the team |
+| `#compare-<a>--<b>` | Two players part by part, both seasons |
+| `#portfolio` | Next payout with countdown and range, credits and shares; holdings with maturity, dividends (projection, pay-now preview, history), open orders with cancel, activity |
+| `#about` | How it works, the market, questions, about, draft terms and privacy |
+
+Shell: one navigation (This week, Rankings, Portfolio, More), Cmd/Ctrl+K search for players and clubs, theme
+(follows the device, or dark or light grey), play balance, waitlist in the footer (browser only), bottom tabs on phones.
+
+**Mock only.** It reads the fictional world in `../web/site/mock.js`; the play wallet (ported from the site's
+`api.js`, amounts in integer hundredths) lives in `localStorage`. Every page says so; `index.html` is noindex.
+It is not deployed; the preview is a private claude.ai artifact.
 
 ```bash
 npm install
 npm test          # money and number formatting
-npm run build     # type-check, build one self-contained dist/index.html, then dist/artifact/ for the preview link
+npm run build     # type-check, one self-contained dist/index.html, then dist/artifact/ for the preview link
 ```
-
-Open `dist/index.html` directly in a browser to try it.
 
 ## Design rules from the owner
 

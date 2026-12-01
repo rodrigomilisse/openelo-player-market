@@ -25,3 +25,9 @@ export const month = (iso: string): string => new Intl.DateTimeFormat('en-GB', {
 
 export const tone = (n: number): 'up' | 'down' | 'flat' => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
 export const arrow = (n: number): string => (n > 0 ? '↑' : n < 0 ? '↓' : '');
+
+export const credits = (n: number): string => money(toCents(n));
+export const signedCredits = (n: number): string => signedMoney(toCents(n));
+export const ordinal = (n: number): string => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return `${int(n)}${s[(v - 20) % 10] || s[v] || s[0]}`; };
+const TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+export const stamp = (ms: number): string => `${TIME.format(new Date(ms))} UTC`;
