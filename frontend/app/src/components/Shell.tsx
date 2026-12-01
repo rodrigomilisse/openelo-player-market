@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { search } from '../lib/data';
 import { int } from '../lib/format';
 import type { Theme } from '../lib/prefs';
@@ -26,12 +27,12 @@ const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
 ];
 const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.about, 'How it works and about']];
 
-function MoreMenu({ onClose, theme, setTheme }: { onClose: () => void; theme: Theme; setTheme: (t: Theme) => void }) {
+function MoreMenu({ onClose, theme, setTheme, inSheet = false }: { onClose: () => void; theme: Theme; setTheme: (t: Theme) => void; inSheet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null); const toast = useToast();
-  useEffect(() => { ref.current?.querySelector<HTMLElement>('a,button')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); const c = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); }; addEventListener('keydown', k); setTimeout(() => addEventListener('click', c)); return () => { removeEventListener('keydown', k); removeEventListener('click', c); }; }, [onClose]);
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('a,button')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); const c = (e: MouseEvent) => { const t = e.target as Element; if (!ref.current?.contains(t) && !t.closest?.('[data-more-toggle]')) onClose(); }; addEventListener('keydown', k); if (!inSheet) setTimeout(() => addEventListener('click', c)); return () => { removeEventListener('keydown', k); removeEventListener('click', c); }; }, [onClose, inSheet]);
   const next: Theme = theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark';
   return (
-    <div ref={ref} className="menu" role="menu">
+    <div ref={ref} className={inSheet ? 'menu-list' : 'menu'} role="menu">
       {MORE.map(([h, l]) => <a key={h} href={h} role="menuitem" onClick={onClose}>{l}</a>)}
       <hr />
       <button type="button" role="menuitem" onClick={() => setTheme(next)}>Theme: {theme === 'system' ? 'follows your device' : theme}</button>
@@ -48,7 +49,7 @@ export function TopBar({ route, onSearch, theme, setTheme }: { route: Route; onS
         <a href={href.week} className="mark">OpenElo</a>
         <nav className="nav" aria-label="Main">
           {PRIMARY.map(([h, l, , pages]) => <a key={h} href={h} aria-current={pages.includes(route.page) ? 'page' : undefined}>{l}</a>)}
-          <span className="more-wrap rel"><button type="button" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)}>More</button>{more && <MoreMenu onClose={() => setMore(false)} theme={theme} setTheme={setTheme} />}</span>
+          <span className="more-wrap rel"><button type="button" data-more-toggle aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)}>More</button>{more && <MoreMenu onClose={() => setMore(false)} theme={theme} setTheme={setTheme} />}</span>
         </nav>
         <span className="spacer" />
         <button type="button" className="searchbtn" onClick={onSearch}><Svg d={Icon.search} />Search players and clubs<kbd>{'⌘'}K</kbd></button>
@@ -66,13 +67,14 @@ export function PhoneTabs({ route, theme, setTheme }: { route: Route; theme: The
     <nav className="tabs" aria-label="Main">
       {PRIMARY.map(([h, l, i, pages]) => <a key={h} href={h} aria-current={pages.includes(route.page) ? 'page' : undefined}><Svg d={Icon[i]} />{l}</a>)}
       <button type="button" aria-expanded={more} onClick={() => setMore(true)}><Svg d={Icon.more} />More</button>
-      <AnimatePresence>{more && (
+      {createPortal(<AnimatePresence>{more && (
         <div className="sheet-wrap">
           <motion.div className="scrim" onClick={() => setMore(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-          <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }} role="dialog" aria-label="More">
-            <div className="grab" aria-hidden="true" /><div className="menu" style={{ position: 'static', boxShadow: 'none', background: 'transparent' }}><MoreMenu onClose={() => setMore(false)} theme={theme} setTheme={setTheme} /></div>
+          <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }} role="dialog" aria-modal="true" aria-label="More"
+            drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 100 || i.velocity.y > 500) setMore(false); }}>
+            <div className="grab" aria-hidden="true" /><MoreMenu inSheet onClose={() => setMore(false)} theme={theme} setTheme={setTheme} />
           </motion.div>
-        </div>)}</AnimatePresence>
+        </div>)}</AnimatePresence>, document.body)}
     </nav>
   );
 }

@@ -128,6 +128,9 @@ select { padding-right: 28px; }
 .menu { position: absolute; top: 52px; right: 0; min-width: 220px; background: var(--lift); border-radius: 12px; padding: 6px; box-shadow: var(--shadow); z-index: 30; }
 .menu a, .menu button { display: block; width: 100%; text-align: start; padding: 8px 10px; border-radius: 8px; border: 0; background: none; font-size: 14px; }
 @media (hover: hover) { .menu a:hover, .menu button:hover { background: var(--well); } }
+.menu-list { display: flex; flex-direction: column; }
+.menu-list a, .menu-list button { display: block; width: 100%; text-align: start; padding: 14px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font-size: 16px; color: var(--ink); }
+.menu-list hr { display: none; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .tabs { display: none; }
 footer.foot { max-width: 1240px; margin: 0 auto; padding: 28px 24px 40px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 24px 48px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
