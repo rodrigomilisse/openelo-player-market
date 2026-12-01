@@ -1,5 +1,5 @@
 // Shared shell for every page: header with search, mock-data note, waitlist footer, formatters, chart.
-import { search, isMock } from './api.js';
+import { search, isMock, dataSource, marketBackend } from './api.js';
 import { install } from './router.js';
 import { CONFIG } from './config.js';
 
@@ -29,6 +29,11 @@ const MARKET_NAV = [
 export function shell() {
   install();
   if (isMock) keepOutOfSearch();
+  if (marketBackend) {   // the practice account lives on the test market, not in this browser
+    document.querySelectorAll('.preview-note[data-note="play"]').forEach((p) => {
+      p.innerHTML = '<strong>Play money.</strong> Practice credits with no value, on a test market. Prices come from the curve and from fans\' orders; dividends are projected.';
+    });
+  }
   const header = document.querySelector('[data-shell="header"]');
   if (header.dataset.ready) return;   // a page change without reload: the header and footer stay
   header.dataset.ready = '1';
@@ -58,8 +63,9 @@ export function shell() {
     </div>`;
   const note = document.createElement('p');
   note.className = 'mock-note';
-  note.innerHTML = isMock ? '<strong>Mock data.</strong> <span>Every player, club and number here is fictional, generated to build the site.</span>'
-    : '<strong>Beta.</strong> <span>Real ratings from real results, still provisional while the formula is tested. Market prices are simulated.</span>';
+  note.innerHTML = dataSource === 'mock' ? '<strong>Mock data.</strong> <span>Every player, club and number here is fictional, generated to build the site.</span>'
+    : dataSource === 'research' ? `<strong>Research preview.</strong> <span>Ratings from the research data set, not published ratings. ${marketBackend ? 'Practice credits only; dividends are projected.' : 'Market prices are simulated.'}</span>`
+    : `<strong>Beta.</strong> <span>Real ratings from real results, still provisional while the formula is tested. ${marketBackend ? 'Practice credits only; dividends are projected.' : 'Market prices are simulated.'}</span>`;
   header.after(note);
   wireSearch(header);
   wireTheme(header);

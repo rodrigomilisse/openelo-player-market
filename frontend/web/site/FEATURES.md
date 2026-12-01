@@ -3,8 +3,12 @@
 Everything below is mocked in `mock.js` / `api.js` today. Each item is what a screen needs from the backend;
 the mechanics (fees, drain, pool, issuance) are placeholders to be replaced by the real rules.
 
+Served by market-service when `config.js` sets `marketApi` (marked **[backend]**): the practice account, positions
+with average cost, open orders, activity, watchlist, the book, quotes, trades, price history, holders. Still mocked
+either way: dividends (pool, projection, payouts: dividend-service, ADR-0020), sign-in (ADR-0022).
+
 ## Accounts and money
-- [ ] **Accounts and sign-in.** The wallet lives in `localStorage` (`openelo-play-wallet`). Needed: user accounts, sessions, one wallet per user.
+- [ ] **Accounts and sign-in.** Without `marketApi` the wallet lives in `localStorage` (`openelo-play-wallet`); with it, on market-service, remembered by id until sign-in exists (ADR-0022).
 - [ ] **Wallet balance, deposits, withdrawals.** Play money starts at 1,000 credits. Needed: real or play balances, top-ups, KYC hooks if real money.
 - [ ] **Reset practice account** (Activity). Keep for a play-money mode.
 

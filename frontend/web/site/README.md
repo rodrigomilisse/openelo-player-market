@@ -24,13 +24,27 @@ python3 -m http.server 8000   # then open http://localhost:8000/site/
 Every page shares `site.js` (header with search, mock-data note, waitlist footer, formatters,
 the line chart) and `site.css` (tokens and components).
 
-## Data: mock today, real later
+## Data: the backend, with the mock for previews
 
-`api.js` is the only data access. Today it returns `mock.js`: a seeded, fictional world (3
-leagues, 36 clubs, 792 players, one simulated season) generated in the browser, following
-the real formula's structure, so each player's parts sum to his rating. Every page says the
-data is mock. When the rating service publishes real data, each `api.js` function fetches it
-instead; the pages do not change.
+`api.js` is the only data access. It reads, in this order:
+
+1. **The backend**, when `config.js` sets `ratingsApi` (rating-service: every rating, ranking,
+   club, league, the week, search) and `marketApi` (market-service: the practice account,
+   positions, orders, activity, watchlist, the book, quotes and trades). Endpoints:
+   `services/rating-service/README.md` and `docs/adr/0021-market-service-roadmap-and-short-selling.md`.
+2. A `data/` folder written by the guarded build (static pages for search engines; see `../build/README.md`).
+3. `mock.js`: a seeded, fictional world (3 leagues, 36 clubs, 792 players, one simulated season),
+   following the real formula's structure. Every page then says the data is mock.
+
+The banner says which: **mock data**, **research preview** (rating-service serving the research
+data set: `source: "research"`, never indexable) or **beta** (`source: "real"`). Only `"real"`
+lifts the noindex guard, and only through the production build.
+
+With `marketApi`, the practice account lives on the test market: the browser remembers only its
+id (`localStorage` `openelo-play-user`) until sign-in exists (`docs/adr/0022-authentication.md`).
+A buy takes fans' offers below the new-share price, then mints; a sale hits bids above the
+redeem price, then redeems. A player is listed on his first buy (play money only).
+Dividends are still projected in the browser until dividend-service exists (`docs/adr/0020-dividend-service.md`).
 
 Still mock or local even with real ratings, and labelled as such:
 - **Market price** is simulated: the market does not exist yet.

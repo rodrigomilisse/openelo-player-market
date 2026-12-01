@@ -121,6 +121,8 @@ class MarketReadEndpointsTests {
 		assertEquals(404, send("GET", "/market/shares/" + UUID.randomUUID() + "/book", null).statusCode());
 		assertEquals(404, send("GET", "/users/" + UUID.randomUUID() + "/positions", null).statusCode());
 		assertEquals(400, send("GET", "/curve/shares/" + share + "/quote?side=UP&amount=1", null).statusCode());
-		assertEquals(1000, get("/market/config").get("creditUnit").asLong());
+		JsonNode config = get("/market/config");
+		assertEquals(1000, config.get("creditUnit").asLong());
+		assertEquals(110000, config.get("firstMintPrice").asLong(), "100 credits on the bare curve plus the 10% mint fee");
 	}
 }

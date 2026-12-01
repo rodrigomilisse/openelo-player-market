@@ -62,7 +62,7 @@ class MarketReadController {
 
 	@GetMapping("market/config")
 	Map<String, Object> config() {
-		return Map.of("creditUnit", Quoter.CREDIT_UNIT, "tick", quoter.getTick());
+		return Map.of("creditUnit", Quoter.CREDIT_UNIT, "tick", quoter.getTick(), "firstMintPrice", reads.firstMintPrice());
 	}
 
 	@GetMapping("market/shares")

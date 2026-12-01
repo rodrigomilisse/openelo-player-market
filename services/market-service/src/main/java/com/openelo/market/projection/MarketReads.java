@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.openelo.market.common.IAsset;
 import com.openelo.market.common.Id;
@@ -33,10 +34,32 @@ public class MarketReads {
 
 	private final ShareService shareService;
 
-	MarketReads(JdbcClient jdbc, Quoter quoter, ShareService shareService) {
+	private final TransactionTemplate transactions;
+
+	private volatile Long firstMintPrice;
+
+	MarketReads(JdbcClient jdbc, Quoter quoter, ShareService shareService, TransactionTemplate transactions) {
 		this.jdbc = jdbc;
 		this.quoter = quoter;
 		this.shareService = shareService;
+		this.transactions = transactions;
+	}
+
+	// What the first share of a player nobody holds costs: every player starts at the same price
+	// (ADR-0019 decision 1). Quoted on a share opened in a transaction that is rolled back, so it is
+	// exactly what the curve would charge and leaves nothing behind. The constants are fixed while the
+	// service runs, so it is computed once.
+	public long firstMintPrice() {
+		Long price = firstMintPrice;
+		if (price == null) {
+			price = transactions.execute(status -> {
+				status.setRollbackOnly();
+				Quote q = quoter.quoteMint(shareService.listShare(), 1);
+				return Math.addExact(q.backing(), q.revenue());
+			});
+			firstMintPrice = price;
+		}
+		return price;
 	}
 
 	public record MintQuote(String side, long shares, long backing, long revenue, long total, long averagePrice) {

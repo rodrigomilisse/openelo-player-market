@@ -95,7 +95,7 @@
       <p class="who" data-field="who"></p>
       <h1 id="trade-name" data-field="name"></h1>
       <div class="quoteline" data-field="quoteline"></div>
-      <p class="preview-note"><strong>Play money.</strong> Practice credits kept in this browser. Prices, payouts and fees are illustrative.</p>
+      <p class="preview-note" data-note="play"><strong>Play money.</strong> Practice credits kept in this browser. Prices, payouts and fees are illustrative.</p>
     </section>
 
     <div class="desk">
@@ -266,9 +266,10 @@
     field('quick').addEventListener('click', (e) => { const btn = e.target.closest('[data-v]'); if (btn) { amount.value = btn.dataset.v; update(); } });
     amount.addEventListener('input', update);
     slider.addEventListener('input', () => { field('slide').style.setProperty('--slid', `${slider.value}%`); });
-    slider.addEventListener('change', () => {
+    slider.addEventListener('change', async () => {
       if (+slider.value >= 96 && current && !slider.disabled) {
-        recordTrade(p.id, p.name, current);
+        slider.disabled = true;
+        await recordTrade(p.id, p.name, current);
         boxScene({ next: { href: playerUrl(p.id), label: `${p.shortName}'s rating` } });   // your squad below changes
         const done = field('done');
         done.textContent = side === 'buy' ? `Bought ${current.shares} shares of ${p.name}.` : `Sold ${current.shares} shares of ${p.name}.`;
@@ -288,18 +289,18 @@
         : `Sells when a fan bids at or over your price (best bid now ${b.bids[0] ? cr(b.bids[0].price) : '–'}).`;
       if (!limitPrice.value) limitPrice.value = cr(b.price * (side === 'buy' ? 0.97 : 1.03));
     };
-    field('limit-place').addEventListener('click', () => {
+    field('limit-place').addEventListener('click', async () => {
       const shares = Math.floor(+field('limit-shares').value), limit = +limitPrice.value;
       if (!(shares > 0 && limit > 0)) return;
-      const filled = placeOrder({ playerId: p.id, name: p.name, side, shares, limit });
+      const filled = await placeOrder({ playerId: p.id, name: p.name, side, shares, limit });
       const done = field('done');
       done.textContent = filled.length ? `Filled at once: ${side === 'buy' ? 'bought' : 'sold'} ${shares} at ${cr(filled[0].price)}.` : `Order placed: ${side} ${shares} at ${cr(limit)}. It fills when the book gets there.`;
       done.classList.remove('flash'); void done.offsetWidth; done.classList.add('flash');
       drawOrders(); update();
     });
-    field('orders').addEventListener('click', (e) => { const btn = e.target.closest('[data-cancel]'); if (btn) { cancelOrder(btn.dataset.cancel); drawOrders(); } });
+    field('orders').addEventListener('click', async (e) => { const btn = e.target.closest('[data-cancel]'); if (btn) { await cancelOrder(btn.dataset.cancel); drawOrders(); } });
     field('side').addEventListener('click', () => { limitPrice.value = ''; drawOrders(); });
-    checkOrders();
+    await checkOrders();
     drawOrders();
     update();
     document.querySelector('main').addEventListener('pageshow-again', () => { showWatch(); update(); boxScene({ next: { href: playerUrl(p.id), label: `${p.shortName}'s rating` } }); });   // coming back after trading elsewhere
