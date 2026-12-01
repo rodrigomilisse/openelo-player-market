@@ -73,11 +73,12 @@ def index_listings(ctx: v2.Context) -> None:
     """Context.listings scans every appearance for each call; group by player once instead."""
     apps = {p: g for p, g in ctx.appearances.groupby("player_id")}
     lins = {p: g for p, g in ctx.lineups.groupby("player_id")}
-    empty_a, empty_l = ctx.appearances.iloc[0:0], ctx.lineups.iloc[0:0]
+    ons = {p: g for p, g in ctx.onpitch.groupby("player_id")}
+    empty_a, empty_l, empty_o = ctx.appearances.iloc[0:0], ctx.lineups.iloc[0:0], ctx.onpitch.iloc[0:0]
     original = v2.Context.listings
 
     def listings(player, fill):
-        ctx_view = _View(ctx, apps.get(player, empty_a), lins.get(player, empty_l))
+        ctx_view = _View(ctx, apps.get(player, empty_a), lins.get(player, empty_l), ons.get(player, empty_o))
         return original(ctx_view, player, fill)
 
     ctx.listings = listings
@@ -85,9 +86,9 @@ def index_listings(ctx: v2.Context) -> None:
 
 class _View:
     """The slice of a Context that `listings` reads, narrowed to one player."""
-    def __init__(self, ctx, appearances, lineups):
-        self.appearances, self.lineups = appearances, lineups
-        self.day, self.length = ctx.day, ctx.length
+    def __init__(self, ctx, appearances, lineups, onpitch):
+        self.appearances, self.lineups, self.onpitch = appearances, lineups, onpitch
+        self.day, self.length, self.team_gd = ctx.day, ctx.length, ctx.team_gd
 
 
 def _rate(player_id: int) -> pd.DataFrame:
