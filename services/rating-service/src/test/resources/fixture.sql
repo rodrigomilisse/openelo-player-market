@@ -27,14 +27,16 @@ CREATE TABLE rating.team_match (snapshot_id bigint, team_id bigint, game_id bigi
 CREATE TABLE rating.player_rating (snapshot_id bigint, player_id bigint, as_of date, team_id bigint,
                                    rating double precision, team_rating double precision, club double precision,
                                    selection double precision, goals double precision, national double precision,
-                                   absence double precision, PRIMARY KEY (snapshot_id, player_id, as_of));
+                                   absence double precision, active boolean NOT NULL DEFAULT true,
+                                   PRIMARY KEY (snapshot_id, player_id, as_of));
 
 INSERT INTO research.competition VALUES ('GB1', 'premier-league', 'domestic_league', 'first_tier', 'England');
 INSERT INTO research.team VALUES (1, 'Arsenal FC', 'club', 'GB1'), (2, 'Chelsea FC', 'club', 'GB1'),
                                  (3, 'Liverpool FC', 'club', 'GB1'), (4, 'England', 'national', NULL);
 INSERT INTO research.player VALUES (10, 'Bukayo Saka', 'Attack', 'Right Winger', '2001-09-05', 'England'),
                                    (20, 'Cole Palmer', 'Midfield', 'Attacking Midfield', '2002-05-06', 'England'),
-                                   (30, 'Mohamed Salah', 'Attack', 'Right Winger', '1992-06-15', 'Egypt');
+                                   (30, 'Mohamed Salah', 'Attack', 'Right Winger', '1992-06-15', 'Egypt'),
+                                   (40, 'Old Legend', 'Midfield', 'Central Midfield', '1985-03-01', 'Brazil');
 INSERT INTO research.game VALUES
   (100, 'GB1', 2026, '10. Matchday', '2026-11-01', 1, 2, 2, 1, 0),
   (101, 'GB1', 2026, '11. Matchday', '2026-11-08', 3, 1, 0, 0, 0),
@@ -61,3 +63,4 @@ INSERT INTO rating.player_rating VALUES
   (1, 30, '2026-11-09', 3, 1990, 1947, 1947, 20, 20, 3, 0),
   (1, 30, '2026-11-16', 3, 1980, 1932, 1932, 25, 20, 3, 0),
   (1, 30, '2026-11-20', 3, 1980, 1932, 1932, 25, 20, 3, 0);
+INSERT INTO rating.player_rating VALUES (1, 40, '2026-11-20', 3, 2100, 1932, 1932, 150, 10, 5, 3, false);

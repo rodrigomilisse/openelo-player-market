@@ -149,8 +149,10 @@ public class CatalogLoader {
 		Map<Long, List<Player>> squads = new HashMap<>();
 		for (Player pl : players) {
 			playersById.put(pl.numericId(), pl);
-			perPosition.merge(pl.position(), 1, Integer::sum);
-			squads.computeIfAbsent(pl.teamId(), k -> new ArrayList<>()).add(pl);
+			if (pl.active()) {
+				perPosition.merge(pl.position(), 1, Integer::sum);
+				squads.computeIfAbsent(pl.teamId(), k -> new ArrayList<>()).add(pl);
+			}
 		}
 		List<League> usedLeagues = leagues.values().stream().filter(l -> clubsByLeague.containsKey(l.competitionId()))
 				.toList();
@@ -247,7 +249,7 @@ public class CatalogLoader {
 
 	private List<Player> loadPlayers(String data, Map<String, Object> p, LocalDate asOf) {
 		record Row(long id, String name, String position, Integer age, String nation, long team, double rating,
-				Parts parts, double week, double season, double lastMatch) {
+				Parts parts, double week, double season, double lastMatch, boolean active) {
 		}
 		List<Row> rows = jdbc.sql("""
 				WITH pts AS (
@@ -262,7 +264,7 @@ public class CatalogLoader {
 				SELECT r.player_id, pl.name, pl.position, pl.date_of_birth, pl.citizenship, r.team_id, r.rating,
 				       r.club, r.selection, r.goals, r.national, r.absence,
 				       r.rating - coalesce(c.week_ago, c.season_start, r.rating), r.rating - coalesce(c.season_start, r.rating),
-				       r.rating - coalesce(c.before_last, r.rating)
+				       r.rating - coalesce(c.before_last, r.rating), r.active
 				FROM rating.player_rating r
 				JOIN %s.player pl ON pl.player_id = r.player_id
 				LEFT JOIN changes c ON c.player_id = r.player_id
@@ -270,17 +272,23 @@ public class CatalogLoader {
 				ORDER BY r.rating DESC, r.player_id""".formatted(data)).params(p)
 				.query((rs, i) -> new Row(rs.getLong(1), rs.getString(2), position(rs.getString(3)),
 						age(rs.getString(4), asOf), rs.getString(5), rs.getLong(6), rs.getDouble(7), parts(rs), rs.getDouble(13),
-						rs.getDouble(14), rs.getDouble(15)))
+						rs.getDouble(14), rs.getDouble(15), rs.getBoolean(16)))
 				.list();
 		Map<String, Integer> positionRank = new HashMap<>();
 		Map<Long, Integer> clubRank = new HashMap<>();
 		List<Player> players = new ArrayList<>(rows.size());
-		for (int i = 0; i < rows.size(); i++) {
-			Row r = rows.get(i);
+		// Active players first, ranked by rating; inactive ones after them with no rank (0).
+		List<Row> ordered = new ArrayList<>(rows.stream().filter(r -> r.active).toList());
+		int active = ordered.size();
+		ordered.addAll(rows.stream().filter(r -> !r.active).toList());
+		for (int i = 0; i < ordered.size(); i++) {
+			Row r = ordered.get(i);
 			String name = r.name == null ? Long.toString(r.id) : r.name;
+			boolean isActive = i < active;
 			players.add(new Player(r.id, Slugs.id(name, r.id), name, r.position, r.age, r.nation, r.team, r.rating,
-					r.parts, r.week, r.season, r.lastMatch, i + 1, positionRank.merge(r.position, 1, Integer::sum),
-					clubRank.merge(r.team, 1, Integer::sum)));
+					r.parts, r.week, r.season, r.lastMatch, isActive ? i + 1 : 0,
+					isActive ? positionRank.merge(r.position, 1, Integer::sum) : 0,
+					isActive ? clubRank.merge(r.team, 1, Integer::sum) : 0, isActive));
 		}
 		return players;
 	}

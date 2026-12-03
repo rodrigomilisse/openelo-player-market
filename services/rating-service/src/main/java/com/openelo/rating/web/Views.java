@@ -10,7 +10,7 @@ public final class Views {
 	}
 
 	public record Meta(String asOf, String formula, String source, boolean mock, String newestMatch, String generatedAt,
-			long snapshot, int players, int clubs) {
+			long snapshot, int players, int clubs, int inactive) {
 	}
 
 	public record LeagueRef(String id, String name) {
@@ -42,11 +42,12 @@ public final class Views {
 	public record PlayerPage(String id, String name, String shortName, String position, Integer age, String nation,
 			ClubRef club, long rating, String asOf, String formula, Rank rank, Change change, List<Part> parts,
 			List<HistoryPoint> history, List<PlayerMatch> matches, List<Object> moments, List<Neighbour> neighbours,
-			List<String> rumours) {
+			List<String> rumours, boolean active) {
 	}
 
 	public record RankingRow(int rank, String id, String name, String club, String clubId, String league,
-			String leagueId, String position, Integer age, String nation, long rating, long week, long season) {
+			String leagueId, String position, Integer age, String nation, long rating, long week, long season,
+			boolean active) {
 	}
 
 	public record Rankings(String asOf, int total, List<RankingRow> players) {

@@ -48,7 +48,8 @@ public class Pages {
 	public Meta meta(Catalog c) {
 		var s = c.snapshot();
 		return new Meta(iso(s.asOf()), s.formula(), s.source(), false, iso(s.newestMatch()),
-				s.generatedAt() == null ? null : s.generatedAt().toString(), s.id(), c.players().size(), c.clubs().size());
+				s.generatedAt() == null ? null : s.generatedAt().toString(), s.id(), c.activeCount(), c.clubs().size(),
+				c.players().size() - c.activeCount());
 	}
 
 	LeagueRef leagueRef(Club club) {
@@ -88,13 +89,17 @@ public class Pages {
 		ClubRef club = clubRef(c, p.teamId());
 		return new RankingRow(p.worldRank(), p.id(), p.name(), club.name(), club.id(), club.league().name(),
 				club.league().id(), p.position(), p.age(), p.nation(), round(p.rating()), round(p.week()),
-				round(p.season()));
+				round(p.season()), p.active());
 	}
 
-	public Rankings rankings(Catalog c, String league, String club, String position, int offset, int limit) {
+	public Rankings rankings(Catalog c, String league, String club, String position, boolean inactive, int offset,
+			int limit) {
 		List<RankingRow> rows = new ArrayList<>();
 		int total = 0;
 		for (Player p : c.players()) {
+			if (!p.active() && !inactive) {
+				continue;
+			}
 			RankingRow row = rankingRow(c, p);
 			if ((league != null && !league.equals(row.leagueId())) || (club != null && !club.equals(row.clubId()))
 					|| (position != null && !position.equalsIgnoreCase(row.position()))) {
@@ -162,11 +167,14 @@ public class Pages {
 		long total = round(p.rating());
 		ClubRef club = clubRef(c, p.teamId());
 		List<Player> squad = c.squads().getOrDefault(p.teamId(), List.of());
-		Rank rank = new Rank(p.worldRank(), c.players().size(), p.positionRank(),
+		Rank rank = new Rank(p.worldRank(), c.activeCount(), p.positionRank(),
 				c.playersPerPosition().getOrDefault(p.position(), 0), p.clubRank(), squad.size());
 		List<Neighbour> neighbours = new ArrayList<>();
 		int at = p.worldRank() - 1;
-		for (int i = Math.max(0, at - 3); i <= Math.min(c.players().size() - 1, at + 3); i++) {
+		// An inactive player has no rank, so no neighbours.
+		int from = p.active() ? Math.max(0, at - 3) : 0;
+		int to = p.active() ? Math.min(c.activeCount() - 1, at + 3) : -1;
+		for (int i = from; i <= to; i++) {
 			Player n = c.players().get(i);
 			neighbours.add(new Neighbour(i + 1, n.id(), n.name(), clubRef(c, n.teamId()).name(), round(n.rating())));
 		}
@@ -174,7 +182,7 @@ public class Pages {
 		return Optional.of(new PlayerPage(p.id(), p.name(), words[words.length - 1], p.position(), p.age(), p.nation(),
 				club, total, iso(asOf), c.snapshot().formula(), rank,
 				new Change(round(p.lastMatch()), round(p.season())), parts(p.parts(), total, club.name()), history, matches,
-				List.of(), neighbours, List.of()));
+				List.of(), neighbours, List.of(), p.active()));
 	}
 
 	private static Integer intOrNull(Object value) {
@@ -273,7 +281,7 @@ public class Pages {
 		if (!byWeek.isEmpty() && round(byWeek.get(0).week()) > 0) {
 			Player star = byWeek.get(0);
 			story = new Story(star.id(), star.name() + " climbs " + round(star.week()) + " this week",
-					"He is now rated " + round(star.rating()) + ", #" + star.worldRank() + " of " + c.players().size() + ".");
+					"He is now rated " + round(star.rating()) + ", #" + star.worldRank() + " of " + c.activeCount() + ".");
 		} else if (!c.players().isEmpty()) {
 			Player first = c.players().get(0);
 			story = new Story(first.id(), first.name() + " is the top-rated player", "Rated " + round(first.rating())

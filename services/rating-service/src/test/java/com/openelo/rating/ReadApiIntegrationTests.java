@@ -1,6 +1,7 @@
 package com.openelo.rating;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -99,6 +100,30 @@ class ReadApiIntegrationTests {
 		assertEquals(1, json("/players?club=chelsea-fc-2").get("total").asInt());
 		assertEquals(2, json("/players?position=forward").get("total").asInt());
 		assertEquals(1, json("/players?limit=1&offset=1").get("players").size());
+	}
+
+	@Test
+	void inactivePlayersAreHiddenUnlessAskedForAndHaveNoRank() throws Exception {
+		// "Old Legend" is rated 2100 (above everyone) but has no listing in the active window.
+		assertEquals(1, json("/meta").get("inactive").asInt());
+		JsonNode all = json("/players?inactive=true");
+		assertEquals(4, all.get("total").asInt());
+		JsonNode legend = all.get("players").get(3);                       // inactive players come after the ranked ones
+		assertEquals("old-legend-40", legend.get("id").asString());
+		assertEquals(false, legend.get("active").asBoolean());
+		assertEquals(0, legend.get("rank").asInt());
+		JsonNode first = json("/players").get("players").get(0);
+		assertEquals("bukayo-saka-10", first.get("id").asString());       // his rating does not top the default list
+		assertEquals(true, first.get("active").asBoolean());
+		assertEquals(1, first.get("rank").asInt());
+		JsonNode page = json("/players/old-legend-40");
+		assertEquals(false, page.get("active").asBoolean());
+		assertEquals(0, page.get("rank").get("world").asInt());
+		assertEquals(0, page.get("neighbours").size());
+		// he is not in his club's squad either
+		for (JsonNode member : json("/clubs/liverpool-fc-3").get("squad")) {
+			assertNotEquals("old-legend-40", member.get("id").asString());
+		}
 	}
 
 	@Test

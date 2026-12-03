@@ -24,7 +24,13 @@ public record Catalog(Snapshot snapshot, LocalDate seasonStart, List<Player> pla
 
 	public record Player(long numericId, String id, String name, String position, Integer age, String nation,
 			long teamId, double rating, Parts parts, double week, double season, double lastMatch,
-			int worldRank, int positionRank, int clubRank) {
+			int worldRank, int positionRank, int clubRank, boolean active) {
+	}
+
+	// Players with no squad listing in the last 365 days are published but inactive: they have no rank,
+	// are not in squads and earn no dividend. players() lists the active ones (ranked) first.
+	public int activeCount() {
+		return playersPerPosition.values().stream().mapToInt(Integer::intValue).sum();
 	}
 
 	public record Club(long numericId, String id, String name, League league, double rating, double week, double season,

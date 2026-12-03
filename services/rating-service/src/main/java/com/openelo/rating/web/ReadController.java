@@ -57,11 +57,11 @@ class ReadController {
 	@GetMapping("/players")
 	ResponseEntity<Rankings> players(@RequestParam(required = false) String league,
 			@RequestParam(required = false) String club, @RequestParam(required = false) String position,
-			@RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "" + MAX_LIMIT) int limit) {
+			@RequestParam(defaultValue = "false") boolean inactive, @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "" + MAX_LIMIT) int limit) {
 		if (offset < 0 || limit < 1 || limit > MAX_LIMIT) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "offset >= 0, 1 <= limit <= " + MAX_LIMIT);
 		}
-		return ok(pages.rankings(catalog(), league, club, position, offset, limit));
+		return ok(pages.rankings(catalog(), league, club, position, inactive, offset, limit));
 	}
 
 	@GetMapping("/players/{id}")

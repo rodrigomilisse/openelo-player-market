@@ -6,7 +6,10 @@ written as tables instead of CSV files:
     rating.snapshot       one row per run: as-of date, formula, source, newest match
     rating.team_match     every club match: the team's rating before it and its swing
     rating.player_rating  each active player's rating, with its parts, after every match his
-                          team played in the last --window-days, and at the as-of date
+                          team played in the last --window-days, and at the as-of date.
+                          Players with no squad listing in the last --active-days (365) but one within
+                          --inactive-days (1095) are published at the as-of date only, active = false:
+                          the site greys them out and they earn no dividend.
 
     DATABASE_URL=postgresql://... .venv/bin/python publish_pg.py
     DATABASE_URL=postgresql://... .venv/bin/python publish_pg.py --limit 200   # smoke test
@@ -71,8 +74,10 @@ CREATE TABLE IF NOT EXISTS rating.player_rating (
     goals         double precision,
     national      double precision,
     absence       double precision,
+    active        boolean          NOT NULL DEFAULT true,   -- false: no squad listing in the active window; earns nothing
     PRIMARY KEY (snapshot_id, player_id, as_of)
 );
+ALTER TABLE rating.player_rating ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS player_rating_as_of ON rating.player_rating (snapshot_id, as_of);
 """
 
@@ -128,7 +133,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--as-of", help="YYYY-MM-DD; default: the day after the newest club match in the store")
     parser.add_argument("--window-days", type=int, default=365, help="per-match history this far back (default 365)")
-    parser.add_argument("--active-days", type=int, default=300, help="publish players listed in the last N days")
+    parser.add_argument("--active-days", type=int, default=365,
+                        help="a player is active if he was listed for a club in the last N days (default 365)")
+    parser.add_argument("--inactive-days", type=int, default=1095,
+                        help="also publish inactive players (active = false) listed within the last N days (default 1095; 0 = none)")
     parser.add_argument("--processes", type=int, default=4)
     parser.add_argument("--limit", type=int, help="only the first N players (smoke test)")
     parser.add_argument("--keep", type=int, default=3, help="keep this many complete snapshots, delete older ones")
@@ -149,10 +157,17 @@ def main() -> None:
     ctx = publish.load_context()
     publish.index_listings(ctx)
     players = publish.active_players(ctx, as_of, args.active_days)
+    active_ids = set(players)
+    inactive = []
+    if args.inactive_days > args.active_days:
+        inactive = [p for p in publish.active_players(ctx, as_of, args.inactive_days) if p not in active_ids]
     if args.limit:
         players = players[:args.limit]
+        inactive = inactive[:args.limit]
+    active_ids = set(players)
+    players = players + inactive
     _STATE.update(ctx=ctx, as_of=as_of, first=first, teams_of=teams_in_window(ctx, first, as_of))
-    print(f"{len(players)} active players", flush=True)
+    print(f"{len(active_ids)} active players, {len(inactive)} inactive (no listing in {args.active_days} days)", flush=True)
 
     started = time.time()
     frames = []
@@ -167,6 +182,7 @@ def main() -> None:
 
     result = result[result.rating.notna()].copy()
     result["as_of"] = (store.EPOCH + pd.to_timedelta(result.day, unit="D")).dt.strftime("%Y-%m-%d")
+    result["active"] = result.player_id.isin(active_ids)
     result["club"] = result.team_rating
     result["selection"] = result.raw - result.team_rating + result.bonus
     teams = ctx.team_matches.copy()
@@ -182,8 +198,8 @@ def main() -> None:
         teams["snapshot_id"] = snapshot
         copy_rows(conn, "rating.team_match", ["snapshot_id", "team_id", "game_id", "date", "rating", "swing"], teams)
         copy_rows(conn, "rating.player_rating", ["snapshot_id", "player_id", "as_of", "team_id", "rating", "team_rating",
-                                                 "club", "selection", "goals", "national", "absence"], result)
-        current = int((result.day == as_of).sum())
+                                                 "club", "selection", "goals", "national", "absence", "active"], result)
+        current = int(((result.day == as_of) & result.active).sum())
         conn.execute("UPDATE rating.snapshot SET players = %s, complete = true WHERE snapshot_id = %s", (current, snapshot))
         conn.execute("""DELETE FROM rating.snapshot WHERE complete AND snapshot_id NOT IN (
                             SELECT snapshot_id FROM rating.snapshot WHERE complete ORDER BY snapshot_id DESC LIMIT %s)""",
@@ -192,7 +208,7 @@ def main() -> None:
         conn.execute("ANALYZE rating.player_rating")   # fresh statistics, or the read API's joins plan badly
         conn.execute("ANALYZE rating.team_match")
         conn.commit()
-    print(f"snapshot {snapshot}: {current} players as of {as_of_date.date()}, {len(result)} player rows, "
+    print(f"snapshot {snapshot}: {current} active players as of {as_of_date.date()}, {len(result)} player rows, "
           f"{len(teams)} team-match rows")
 
 
