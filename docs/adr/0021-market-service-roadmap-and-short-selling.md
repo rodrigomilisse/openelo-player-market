@@ -24,6 +24,16 @@ Constraints that every feature below keeps (Spec §3, ADR-0010):
 - Payouts never exceed the pool; no promised multiples.
 - Trading never pauses for matches.
 
+## Owner's decisions (2026-12-03)
+
+- **No redemption.** The curve only issues shares; it never buys them back. The way out of a position is selling
+  to another trader's bid. `POST curve/redeem` and the SELL quote answer 410; the books show no redeem price.
+  Consequence: a holder can sell only when someone bids, so a thin market means shares that cannot be sold.
+- **The P2P fee is 5% on the taker's side** (already in `TradeFee`); the maker gets exactly their limit price. The
+  fee goes to the platform account today and, per ADR-0019, will be paid into the dividend pool.
+- **The curve shape and heat constants are the ones in the code** (closes A3.2).
+- **Share terms are undecided** (A3.4): the site's 3-year countdown is removed until they are.
+
 ## Part A: missing features, in build order
 
 ### A1. Required for a closed beta (play money)

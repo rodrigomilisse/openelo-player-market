@@ -184,7 +184,7 @@ export async function getBook(id) {
 }
 
 /* What a buy of `credits` or a sale of `shares` would do right now. Buys take fans' offers that are cheaper
-   than a new share, then mint; sales hit fans' bids above the curve's redeem price, then redeem (ADR-0021 A1.5). */
+   than a new share, then mint; sales hit fans' bids and nothing else, because shares cannot be redeemed (ADR-0021). */
 export async function getQuote(id, side, amount) {
   if (!marketLive) return mock.quote(id, side, amount);
   if (!(amount > 0)) return null;
@@ -217,23 +217,13 @@ export async function getQuote(id, side, amount) {
   }
   let left = Math.floor(amount), got = 0, fees = 0, sold = 0;
   for (const bid of b.bids) {
-    if (b.redeem != null && bid.price <= b.redeem) break;
     const n = Math.min(bid.shares, left);
     if (n <= 0) break;
     fills.push({ from: 'fans', shares: n, price: bid.price });
     got += n * units(bid.price) * (1 - mock.FEES.taker); fees += n * units(bid.price) * mock.FEES.taker; left -= n; sold += n;
   }
-  let redeemed = 0;
-  if (left > 0 && share) {
-    const supply = (await mk(`curve/shares/${share}/supply`))?.supply || 0;
-    redeemed = Math.min(left, supply);
-    if (redeemed) {
-      const q = await mk(`curve/shares/${share}/quote?side=SELL&amount=${redeemed}`);
-      fills.push({ from: 'curve', shares: redeemed, price: credits(q.averagePrice) });
-      got += q.proceeds; left -= redeemed; sold += redeemed;
-    }
-  }
-  return { side, shares: sold, unsold: left, received: credits(got), fees: credits(fees), average: sold ? credits(got) / sold : 0, fills, payoutDay: sold * payout, redeem: redeemed };
+  // There is no redemption: whatever no fan is bidding for stays unsold (rest it as a sell order on the trade page).
+  return { side, shares: sold, unsold: left, received: credits(got), fees: credits(fees), average: sold ? credits(got) / sold : 0, fills, payoutDay: sold * payout };
 }
 
 export const getPool = async (extraWeight) => mock.pool(extraWeight);
@@ -247,7 +237,6 @@ export const marketBackend = marketLive;
    lives in this browser (FEATURES.md: accounts, wallet, positions). */
 const WALLET_KEY = 'openelo-play-wallet';
 const fresh = () => ({ credits: START_CREDITS, positions: {}, watch: [], history: [], dividends: 0, orders: [] });
-export const SHARE_TERM_YEARS = 3;   // shares mature after this (money-model notes); placeholder until the rules are set
 
 let account = fresh();
 const nameOf = (id) => mock.marketPlayers().find((p) => p.id === id)?.name || id;
@@ -311,7 +300,6 @@ export async function recordTrade(id, name, quote) {
       await send('POST', 'p2p/orders', { userId, playerShare: share, side: quote.side === 'buy' ? 'BUY' : 'SELL', shareAmount: fanShares, limitPrice: units(price) });
     }
     if (quote.side === 'buy' && quote.mint) await send('POST', 'curve/mint', { userId, shareAmount: quote.mint, playerShare: share });
-    if (quote.side === 'sell' && quote.redeem) await send('POST', 'curve/redeem', { userId, shareAmount: quote.redeem, playerShare: share });
     marketList = null;
     await refreshAccount();
     return account;

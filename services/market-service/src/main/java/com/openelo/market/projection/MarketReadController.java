@@ -100,8 +100,9 @@ class MarketReadController {
 		try {
 			return switch (side.toUpperCase()) {
 				case "BUY", "MINT" -> reads.quoteMint(share(shareId), amount);
-				case "SELL", "REDEEM" -> reads.quoteRedeem(share(shareId), amount);
-				default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "side is BUY or SELL");
+				case "SELL", "REDEEM" -> throw new ResponseStatusException(HttpStatus.GONE,
+						"Shares cannot be redeemed. Sell to another trader's bid (see the book).");
+				default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "side is BUY");
 			};
 		} catch (IllegalArgumentException e) {
 			throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.openelo.market.common.IAsset;
 import com.openelo.market.common.Id;
@@ -53,11 +54,11 @@ public class CurveVenueController {
 		curveVenue.mint(request.userId, request.shareAmount, request.playerShare);
 	}
 
+	// Owner's decision (2026-12-03, ADR-0021): shares cannot be redeemed on the curve. The way out of a position is
+	// selling to another trader's bid. CurveVenue.redeem stays for the ledger tests but is not reachable.
 	@PostMapping("redeem")
-	@ResponseStatus(HttpStatus.CREATED)
 	public void redeem(@RequestBody CurveRequest request) {
-		// TODO validate args
-		curveVenue.redeem(request.userId, request.shareAmount, request.playerShare);
+		throw new ResponseStatusException(HttpStatus.GONE, "Shares cannot be redeemed. Sell to another trader's bid.");
 	}
 
 

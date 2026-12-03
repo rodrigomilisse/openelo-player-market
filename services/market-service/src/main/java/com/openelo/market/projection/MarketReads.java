@@ -125,8 +125,9 @@ public class MarketReads {
 		return Math.addExact(q.backing(), q.revenue());
 	}
 
+	// There is no redemption (ADR-0021, owner's decision 2026-12-03): the curve never buys shares back.
 	private Long nextRedeem(UUID share, long supply) {
-		return supply > 0 ? quoter.quoteRedeem(new Id<IAsset>(share), 1) : null;
+		return null;
 	}
 
 	@Transactional(readOnly = true)

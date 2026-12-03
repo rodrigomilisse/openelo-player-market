@@ -65,7 +65,7 @@
       <ol class="steps">
         <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
         <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player's rating. The higher his OpenElo, the more each share earns.</li>
-        <li><strong>Sell any time</strong> to fans who want him, at whatever price they'll pay. Shares mature after ${SHARE_TERM_YEARS} years.</li>
+        <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they'll pay. The platform doesn't buy shares back.</li>
       </ol>
     </section>
 
@@ -130,7 +130,7 @@
 </div>
 <script type="module">
   import { shell, field, escape, number, textTabs } from './site.js';
-  import { getPool, simulatePayout, checkOrders, cancelOrder, wallet as account, SHARE_TERM_YEARS } from './api.js';
+  import { getPool, simulatePayout, checkOrders, cancelOrder, wallet as account } from './api.js';
   import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown } from './market-ui.js';
   shell();
   const pool = await getPool();
@@ -144,10 +144,8 @@
   // first visit: the three steps, until dismissed
   let seen = false; try { seen = !!localStorage.getItem('openelo-market-intro'); } catch { /* storage blocked */ }
   const intro = field('intro');
-  intro.innerHTML = intro.innerHTML.replace('${SHARE_TERM_YEARS}', SHARE_TERM_YEARS);
   intro.hidden = seen;
   field('intro-close').addEventListener('click', () => { intro.hidden = true; try { localStorage.setItem('openelo-market-intro', '1'); } catch { /* */ } });
-  const matures = (r) => r.opened ? new Date(r.opened + SHARE_TERM_YEARS * 365.25 * 864e5).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '–';
   countdown(field('clock'), pool.nextPayoutAt);
   const draw = async () => {
     await checkOrders();
@@ -168,11 +166,11 @@
     field('simulate').disabled = !rows.length;
     field('positions').innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th>
       <th class="num" scope="col">Paid</th><th class="num" scope="col">Price now</th><th class="num" scope="col">Worth</th><th class="num" scope="col">Gain</th>
-      <th class="num" scope="col">Dividends so far</th><th class="num" scope="col">Next payout</th><th class="num" scope="col">Matures</th></tr></thead><tbody>${rows.map((r) => `<tr>
+      <th class="num" scope="col">Dividends so far</th><th class="num" scope="col">Next payout</th></tr></thead><tbody>${rows.map((r) => `<tr>
       <td><a href="${tradeUrl(r.id)}">${escape(r.p.name)}</a><small>${escape(r.p.club)} · ${number.format(r.p.rating)}</small></td>
       <td class="num">${number.format(r.shares)}</td><td class="num muted">${r.cost ? cr(r.cost / r.shares) : '–'}</td><td class="num">${cr(r.p.price)}</td>
       <td class="num money">${cr(r.value)}</td><td class="num ${tone(r.gain)}">${r.cost ? signedCr(r.gain) : '–'}</td>
-      <td class="num gold">${cr(r.dividends || 0)}</td><td class="num gold">${cr(r.proj?.next || 0)}</td><td class="num muted">${matures(r)}</td></tr>`).join('')}</tbody></table></div>`
+      <td class="num gold">${cr(r.dividends || 0)}</td><td class="num gold">${cr(r.proj?.next || 0)}</td></tr>`).join('')}</tbody></table></div>`
       : `<p class="empty">The pitch below is empty: you don't hold anyone yet. <a href="rankings.html">Find players</a> and back your first one.</p>`;
     // the dividends tab: the pool, then your next payout player by player, then what has been paid
     const pw = await getPool(proj.myWeight);
