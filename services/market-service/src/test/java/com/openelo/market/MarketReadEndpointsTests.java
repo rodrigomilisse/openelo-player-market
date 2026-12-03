@@ -53,6 +53,17 @@ class MarketReadEndpointsTests {
 	}
 
 	@Test
+	void aPlayAccountStartsWithThousandCreditsGrantedByTheServer() throws Exception {
+		String play = json("POST", "/users", "{\"owner\":\"play\"}").get("userId").asString();
+		JsonNode available = get("/users/" + play + "/balances").get("available");
+		assertEquals(1_000L * 1000, available.get("00000000-0000-0000-0000-000000000000").asLong(),
+				"1,000 credits at sign-up, once");
+		String other = json("POST", "/users", "{\"owner\":\"someone\"}").get("userId").asString();
+		JsonNode none = get("/users/" + other + "/balances").get("available");
+		assertTrue(none == null || none.size() == 0, "only a play account gets credits");
+	}
+
+	@Test
 	void theMarketReadsBackWhatHappened() throws Exception {
 		String player = "test-player-" + UUID.randomUUID();
 		String seller = signUp("seller");
@@ -68,7 +79,10 @@ class MarketReadEndpointsTests {
 		assertEquals(total, quote.get("backing").asLong() + quote.get("revenue").asLong());
 		json("POST", "/curve/mint", "{\"userId\":\"" + seller + "\",\"shareAmount\":5,\"playerShare\":\"" + share + "\"}");
 		assertEquals(5, get("/curve/shares/" + share + "/supply").get("supply").asLong());
-		assertEquals(422, send("GET", "/curve/shares/" + share + "/quote?side=SELL&amount=6", null).statusCode());
+		// no redemption: the curve never buys shares back, whatever the amount
+		assertEquals(410, send("GET", "/curve/shares/" + share + "/quote?side=SELL&amount=1", null).statusCode());
+		assertEquals(410, send("POST", "/curve/redeem",
+				"{\"userId\":\"" + seller + "\",\"shareAmount\":1,\"playerShare\":\"" + share + "\"}").statusCode());
 
 		json("POST", "/p2p/orders", "{\"userId\":\"" + seller + "\",\"playerShare\":\"" + share
 				+ "\",\"side\":\"SELL\",\"shareAmount\":3,\"limitPrice\":120000}");
