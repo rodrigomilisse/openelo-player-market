@@ -40,7 +40,7 @@
 </div>
 <script type="module">
   import { shell, field, escape, number } from './site.js';
-  import { wallet, saveWallet } from './api.js';
+  import { wallet, resetPractice } from './api.js';
   import { boxScene, cr, signedCr, tone, tradeUrl } from './market-ui.js';
   shell();
   const what = (h) => h.kind === 'dividend' ? `Dividend from ${h.rows.length} player${h.rows.length === 1 ? '' : 's'}`
@@ -53,9 +53,9 @@
       : '<p class="empty">Nothing yet. Your trades and payouts will show here.</p>';
   };
   draw();
-  field('reset').addEventListener('click', () => {
+  field('reset').addEventListener('click', async () => {
     if (!confirm('Start again with 1,000 practice credits and no players?')) return;
-    saveWallet({ credits: 1000, positions: {}, watch: wallet().watch, history: [], dividends: 0 }); draw();
+    await resetPractice(); draw();
   });
   document.querySelector('main').addEventListener('pageshow-again', draw);
 </script>

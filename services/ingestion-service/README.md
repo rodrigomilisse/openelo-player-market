@@ -11,6 +11,9 @@ The `MatchSource` port is provider-neutral; football-data.org is one adapter
 behind it. Swapping in a licensed provider later is a new adapter, not a change
 to the domain.
 
+The API-Football loader (`history` and `recent` commands, Postgres) and `import-research`
+(the research store into Postgres schema `research`) are in [loader/](loader/README.md).
+
 ## Running
 
 Get a free API token (emailed in a minute) from

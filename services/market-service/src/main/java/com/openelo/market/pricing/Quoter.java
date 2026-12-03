@@ -11,6 +11,9 @@ import com.openelo.market.common.Id;
 @Service
 public final class Quoter {
 
+	// credits are stored in units this fine: 1 credit = CREDIT_UNIT units in every amount
+	public static final long CREDIT_UNIT = Curve.PRICE_UNIT;
+
 	private final ShareService shareService;
 
 	private final List<QuoteComponent> components;

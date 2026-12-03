@@ -27,7 +27,8 @@ function render(p) {
   field('trade-link').href = `trade.html?id=${p.id}`;
   field('formula').textContent = `Rated with ${p.formula}, as of ${longDate(p.asOf)}.`;
   renderEquation(p);
-  field('stage-rating').innerHTML = `<span class="gold">${number.format(p.rating)}</span>: ${escape(p.club.name)}'s ${number.format(p.club.rating)}, plus <strong>${signed(p.rating - p.club.rating)}</strong> he adds himself.`;
+  field('stage-rating').innerHTML = `<span class="gold">${number.format(p.rating)}</span>: ${escape(p.club.name)}'s ${number.format(p.club.rating)}, plus <strong>${signed(p.rating - p.club.rating)}</strong> he adds himself.`
+    + (p.active === false ? ' <strong>Inactive:</strong> no match in the last 365 days, so he is unranked and earns no dividend.' : '');
   renderRanks(p);
   renderSeason(p);
   renderTransfer(p);
@@ -114,10 +115,12 @@ function countUp(el, to, delay, duration, format) {
 }
 
 function renderRanks(p) {
+  // An inactive player (no match in the last 365 days) has no rank.
+  const unranked = p.active === false;
   const rows = [
-    [`#${number.format(p.rank.world)}`, `of ${number.format(p.rank.worldOf)}`, 'in the world'],
-    [`#${p.rank.position}`, '', `of ${number.format(p.rank.positionOf)} ${p.position.toLowerCase()}s`],
-    [`#${p.rank.club}`, '', `at ${p.club.name}`],
+    [unranked ? '–' : `#${number.format(p.rank.world)}`, unranked ? '' : `of ${number.format(p.rank.worldOf)}`, 'in the world'],
+    [unranked ? '–' : `#${p.rank.position}`, '', `of ${number.format(p.rank.positionOf)} ${p.position.toLowerCase()}s`],
+    [unranked ? '–' : `#${p.rank.club}`, '', `at ${p.club.name}`],
     [signed(p.change.season), '', 'this season'],
   ];
   field('ranks').replaceChildren(...rows.map(([value, small, label]) => {

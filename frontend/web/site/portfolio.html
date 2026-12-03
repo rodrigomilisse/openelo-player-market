@@ -55,7 +55,7 @@
     <section class="mhead" aria-labelledby="pf-title">
       <div>
         <h1 id="pf-title">Your portfolio</h1>
-        <p class="preview-note"><strong>Play money.</strong> 1,000 practice credits kept in this browser. Prices, payouts and fees are illustrative.</p>
+        <p class="preview-note" data-note="play"><strong>Play money.</strong> 1,000 practice credits kept in this browser. Prices, payouts and fees are illustrative.</p>
       </div>
       <dl class="kpis liquid" data-field="kpis"></dl>
     </section>
@@ -150,7 +150,7 @@
   const matures = (r) => r.opened ? new Date(r.opened + SHARE_TERM_YEARS * 365.25 * 864e5).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '–';
   countdown(field('clock'), pool.nextPayoutAt);
   const draw = async () => {
-    checkOrders();
+    await checkOrders();
     const orders = account().orders || [];
     field('orders-panel').hidden = !orders.length;
     field('orders').innerHTML = orders.map((o) => `<li><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.shares} <a href="${tradeUrl(o.playerId)}">${escape(o.name)}</a> at ${o.side === 'buy' ? 'most' : 'least'} ${cr(o.limit)}</span><button class="button" type="button" data-cancel="${o.id}">Cancel</button></li>`).join('');
@@ -199,7 +199,7 @@
     field('paid').textContent = paid ? `Paid ${cr(paid)} credits across ${rows.length} player${rows.length === 1 ? '' : 's'}. (Preview: the real payout runs once a day.)` : '';
     await draw();
   });
-  field('orders').addEventListener('click', (e) => { const b = e.target.closest('[data-cancel]'); if (b) { cancelOrder(b.dataset.cancel); draw(); } });
+  field('orders').addEventListener('click', async (e) => { const b = e.target.closest('[data-cancel]'); if (b) { await cancelOrder(b.dataset.cancel); draw(); } });
   document.querySelector('main').addEventListener('pageshow-again', () => { open(); draw(); });
 </script>
 </body>

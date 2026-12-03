@@ -63,7 +63,8 @@ Session skills and tools, when your session lists them (skip any it doesn't):
   - `site.js`: shell, header, search, formatters, `escape`, the chart.
   - `router.js`: page changes without a reload; visited pages stay alive and links prefetch.
   - `scene.js`: the stadium and about 9,000 particles, the page spots (`STATIONS`) and `immersive()`.
-  - `api.js`: the only data access. It reads `data/` when present, otherwise `mock.js`.
+  - `api.js`: the only data access. It calls rating-service and market-service when `config.js` sets
+    `ratingsApi` / `marketApi`; otherwise it reads `data/` when present, otherwise `mock.js`.
   - `mock.js`: a seeded fictional world (3 leagues, 36 clubs, 792 players).
   - `market-ui.js`: shared by the Market pages.
   - `config.js`: outside services; empty means not connected.

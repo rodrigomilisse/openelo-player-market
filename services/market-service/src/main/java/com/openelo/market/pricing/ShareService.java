@@ -3,7 +3,10 @@ package com.openelo.market.pricing;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -22,8 +25,42 @@ public class ShareService {
 
 	private final Ledger ledger;
 
-	public ShareService(Ledger ledger) {
+	private final JdbcClient jdbc;
+
+	private final java.time.Clock clock;
+
+	private final jakarta.persistence.EntityManager entityManager;
+
+	public ShareService(Ledger ledger, JdbcClient jdbc, java.time.Clock clock,
+			jakarta.persistence.EntityManager entityManager) {
 		this.ledger = ledger;
+		this.jdbc = jdbc;
+		this.clock = clock;
+		this.entityManager = entityManager;
+	}
+
+	// ADR-0021 A1.1: a player's share, listed once. Listing the same player again returns the
+	// share he already has, so the daily listing job can be repeated safely.
+	@Transactional
+	public Id<IAsset> listShare(String playerId) {
+		Optional<Id<IAsset>> existing = findShare(playerId);
+		if (existing.isPresent()) {
+			return existing.get();
+		}
+		Id<IAsset> share = listShare();
+		entityManager.flush(); // the pool account must be in the table before shares references it
+		int added = jdbc.sql("INSERT INTO shares (share_id, player_id, listed_at) VALUES (:s, :p, :t) ON CONFLICT DO NOTHING")
+				.param("s", share.value()).param("p", playerId).param("t", java.sql.Timestamp.from(clock.instant()))
+				.update();
+		if (added == 0) { // listed concurrently: the other listing wins; this pool account stays unused
+			return findShare(playerId).orElseThrow();
+		}
+		return share;
+	}
+
+	public Optional<Id<IAsset>> findShare(String playerId) {
+		return jdbc.sql("SELECT share_id FROM shares WHERE player_id = :p").param("p", playerId).query(UUID.class)
+				.optional().map(Id::new);
 	}
 
 	// the share takes the id of the account it opens, so finding a share's pool

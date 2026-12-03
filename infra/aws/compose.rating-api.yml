@@ -1,0 +1,25 @@
+# Adds the new rating-service (the REST read API over schemas `research` and `rating`) beside the old one, which
+# keeps serving /data/*.json until the site is switched. Use it as an override:
+#
+#   docker compose -f compose.prod.yml -f compose.rating-api.yml --env-file .env up -d rating-api
+#
+# Needs in .env: RATING_READER_PASSWORD (the Postgres role `rating_reader`, SELECT only on the database `openelo`).
+# See docs/deploy-rating-api.md for the full swap, the Caddy route and the rollback.
+services:
+  rating-api:
+    image: ${RATING_API_IMAGE:-openelo/rating-api:local}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL_JDBC: jdbc:postgresql://postgres:5432/openelo
+      DATABASE_USER: rating_reader
+      DATABASE_PASSWORD: ${RATING_READER_PASSWORD}
+      # The site's origins (CloudFront); only GET is allowed from them.
+      OPENELO_CORS_ORIGINS: ${OPENELO_CORS_ORIGINS:-}
+      # One snapshot is about 230 MB in memory; measured against the real data, not guessed (see the doc).
+      JAVA_TOOL_OPTIONS: -Xmx448m -Xss512k
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 640m
+
+  caddy:
+    depends_on: [rating-service, rating-api]

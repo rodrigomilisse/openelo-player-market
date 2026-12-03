@@ -14,7 +14,7 @@ python3 -m http.server 8000   # then open http://localhost:8000/site/
 | Page | What it shows |
 |---|---|
 | `index.html` | This week: the matchday's headline mover, biggest risers and fallers, the top ten, clubs that moved |
-| `rankings.html` | How you browse. Rank **players, clubs or leagues** (text tabs), by OpenElo, last match, season or age, and for players by price, price rising this week or payout for the price (simulated prices; the columns follow the choice). Filter by name, league, club, position, age, or watched only. The view is in the URL (`?by=clubs&sort=week&league=`) |
+| `rankings.html` | How you browse. Rank **players, clubs or leagues** (text tabs), by OpenElo, last match, season or age, and for players by price, price rising this week or payout for the price (simulated prices; the columns follow the choice). Filter by name, league, club, position, age, or watched only, and tick *Inactive players* to include players with no match in the last 365 days (off by default: `GET /players?inactive=true`, fetched only when ticked; greyed out and unranked). The view is in the URL (`?by=clubs&sort=week&league=`) |
 | `player.html?id=` | The rating as an equation (club + selection + goals and assists + national team − absence), his season against his club's (3D behind the hero, 2D chart), **if he moved** (swap in any club's rating, choose how often he'd play), **market price** (simulated preview), matches, the parts explained, ranking neighbours |
 | `club.html?id=` | Club rating and ranks, **who carries the team** (each player's gap above or below the club), the club's season, results |
 | `compare.html?a=&b=` | Two players side by side: verdict, part by part, both seasons on one chart |
@@ -38,13 +38,27 @@ global mode. `textTabs()` in `site.js` is the shared text-tab control with a sli
 Every page shares `site.js` (header with search, mock-data note, waitlist footer, formatters,
 the line chart) and `site.css` (tokens and components).
 
-## Data: mock today, real later
+## Data: the backend, with the mock for previews
 
-`api.js` is the only data access. Today it returns `mock.js`: a seeded, fictional world (3
-leagues, 36 clubs, 792 players, one simulated season) generated in the browser, following
-the real formula's structure, so each player's parts sum to his rating. Every page says the
-data is mock. When the rating service publishes real data, each `api.js` function fetches it
-instead; the pages do not change.
+`api.js` is the only data access. It reads, in this order:
+
+1. **The backend**, when `config.js` sets `ratingsApi` (rating-service: every rating, ranking,
+   club, league, the week, search) and `marketApi` (market-service: the practice account,
+   positions, orders, activity, watchlist, the book, quotes and trades). Endpoints:
+   `services/rating-service/README.md` and `docs/adr/0021-market-service-roadmap-and-short-selling.md`.
+2. A `data/` folder written by the guarded build (static pages for search engines; see `../build/README.md`).
+3. `mock.js`: a seeded, fictional world (3 leagues, 36 clubs, 792 players, one simulated season),
+   following the real formula's structure. Every page then says the data is mock.
+
+The banner says which: **mock data**, **research preview** (rating-service serving the research
+data set: `source: "research"`, never indexable) or **beta** (`source: "real"`). Only `"real"`
+lifts the noindex guard, and only through the production build.
+
+With `marketApi`, the practice account lives on the test market: the browser remembers only its
+id (`localStorage` `openelo-play-user`) until sign-in exists (`docs/adr/0022-authentication.md`).
+A buy takes fans' offers below the new-share price, then mints; a sale hits bids above the
+redeem price, then redeems. A player is listed on his first buy (play money only).
+Dividends are still projected in the browser until dividend-service exists (`docs/adr/0020-dividend-service.md`).
 
 Still mock or local even with real ratings, and labelled as such:
 - **Market price** is simulated: the market does not exist yet.
@@ -63,6 +77,7 @@ Still mock or local even with real ratings, and labelled as such:
 | `club` | `{ id, name, rating, league: { id, name } }`, the club's rating at `asOf` |
 | `rating`, `asOf`, `formula` | the published rating, its date, the rating version |
 | `rank` | `{ world, worldOf, position, positionOf, club, clubOf }` |
+| `active` | `false` when he has no squad listing in the last 365 days: unranked (every rank is 0), earns no dividend, shown greyed out. Absent means active |
 | `change` | `{ lastMatch, season }` in rating points |
 | `parts` | `[{ key, value, label, explain }]`, keys `club`, `selection`, `goals`, `national`, `absence`; values sum to `rating` |
 | `history` | `[{ date, rating, clubRating }]`, one per club match |

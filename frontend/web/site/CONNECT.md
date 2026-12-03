@@ -13,7 +13,8 @@ Settings live in `config.js` unless noted.
 | 6 | **Daily job** (cron on your machine, or a small VPS) | Ratings refresh by themselves | `fetch → normalize → rate → export --out <site>/data --site-url <domain>`, then deploy | Free on your machine |
 | 7 | **Player details** (API-Football `/players` endpoint) | Age and nationality on every page (blank today) | Extend `fetch.py`/`normalize.py`; uses extra quota | Free plan, quota |
 | 8 | **Company details + legal review** | Privacy and Terms lose their "Draft" label | Fill in `privacy.html` "Who we are", review both | Lawyer time |
-| 9 | **Market backend** | Real accounts, trades, payouts | Everything in `FEATURES.md` | Later |
+| 9 | **rating-service** (`services/rating-service`) | Every rating from the backend instead of files | Run it next to the database, set `ratingsApi` and `OPENELO_CORS_ORIGINS` (the site's origin) | Hosting |
+| 10 | **market-service** (`services/market-service`) | The practice account, book, quotes and trades on a real market | Run it, set `marketApi` and `OPENELO_CORS_ORIGINS`. Sign-in (ADR-0022) and dividends (ADR-0020) are still to come | Hosting |
 
 After 1 and 6, add the sitemap line to `robots.txt` (`export.py --site-url` writes `sitemap.xml`).
 

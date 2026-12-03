@@ -353,6 +353,7 @@ export function search(query, limit = 8) {
 let marketWorld = null;
 export function useMarketWorld(w) { marketWorld = w; heldCache = null; }
 const getMarketWorld = () => marketWorld || getWorld();
+export const marketPlayers = () => getMarketWorld().players;
 
 /* ---------- the market (play money preview) ----------
    A mock of the money model in ADR-0019: one pool for the whole market, a fixed share of it paid out

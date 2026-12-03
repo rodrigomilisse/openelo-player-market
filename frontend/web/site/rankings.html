@@ -24,7 +24,12 @@
   .rank-by { display: inline-flex; align-items: center; gap: 8px; color: var(--muted) }
   .check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer }
   .check input { width: 18px; height: 18px; accent-color: var(--elo) }
+  .check[hidden] { display: none }
   .count { margin: 14px 0 0; color: var(--muted) }
+  /* no match in the last 365 days: unranked, greyed, no dividend */
+  tr.inactive .elo .e, tr.inactive .who a { color: var(--muted) }
+  tr.inactive .elo .e { font-weight: 500 }
+  .tag-inactive { margin-left: 8px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; color: var(--muted); font-weight: 500; white-space: nowrap }
   .more { margin-top: 16px }
   .empty { padding: 24px; color: var(--muted) }
   td.spark { width: 110px }
@@ -65,6 +70,7 @@
       <label class="visually-hidden" for="f-age">Age</label>
       <select id="f-age" name="age" data-for="players"><option value="">All ages</option><option value="21">21 and under</option><option value="23">23 and under</option><option value="30">30 and over</option></select>
       <label class="check" data-for="players"><input type="checkbox" name="watched"> Watched only</label>
+      <label class="check" data-for="players" data-field="inactive-label" hidden title="No match in the last 365 days. Unranked, and they earn no dividend."><input type="checkbox" name="inactive"> Inactive players</label>
     </form>
     <p class="preview-note play-note" data-field="play-note" hidden><strong>Play money.</strong> Prices and payouts are illustrative practice figures, not real ones.</p>
     <p class="count" data-field="count" role="status"></p>
@@ -75,7 +81,7 @@
 </div>
 <script type="module">
   import { immersive, galaxyFormation, fieldFormation } from './scene.js';
-  import { getRankings, getClubs, getLeagues, getMarket, wallet } from './api.js';
+  import { getRankings, getClubs, getLeagues, getMarket, wallet, supportsInactive } from './api.js';
   import { shell, field, number, signed, direction, escape, playerUrl, clubUrl, param, textTabs } from './site.js';
   import { cr, signedCr, spark } from './market-ui.js';
   shell();
@@ -89,9 +95,11 @@
     ],
   });
 
-  const [{ players }, clubsRaw, { leagues }, market] = await Promise.all([getRankings(), getClubs(), getLeagues(), getMarket()]);
+  const [ranked, clubsRaw, { leagues }, market] = await Promise.all([getRankings(), getClubs(), getLeagues(), getMarket()]);
   const priced = new Map(market.players.map((m) => [m.id, m]));
-  players.forEach((p) => { p.m = priced.get(p.id) || null; });
+  const withPrices = (list) => { list.forEach((p) => { p.m = priced.get(p.id) || null; }); return list; };
+  let players = withPrices(ranked.players);
+  let inactiveLoaded = false;   // the inactive players are fetched the first time the box is ticked
   const hasPrices = players.some((p) => p.m);
   const clubs = Array.isArray(clubsRaw) ? clubsRaw : clubsRaw.clubs || [];
   const clubLeague = new Map(players.map((p) => [p.clubId, p.league]));
@@ -143,6 +151,7 @@
     if (param('club')) form.club.value = param('club');
     for (const k of ['position', 'age']) if (param(k)) form[k].value = param(k);
     form.watched.checked = param('watched') === '1';
+    form.inactive.checked = supportsInactive && param('inactive') === '1';
     form.name.value = param('q') || '';
     tabs.select(lens);
   };
@@ -157,11 +166,13 @@
       if (form.position.value) q.set('position', form.position.value);
       if (form.age.value) q.set('age', form.age.value);
       if (form.watched.checked) q.set('watched', '1');
+      if (form.inactive.checked) q.set('inactive', '1');
     }
     const qs = q.toString();
     try { history.replaceState(history.state, '', `${location.pathname}${qs ? `?${qs}` : ''}`); } catch { /* the view just isn't linkable */ }
   };
 
+  const rowClass = (p) => (p.active === false ? ' class="inactive"' : '');
   const th = (label, key, cls = 'num') => `<th class="${cls}" scope="col" ${key === sort ? `aria-sort="${key === 'age' ? 'ascending' : 'descending'}"` : ''}>${key && SORTS[lens].some(([v]) => v === key) ? `<button type="button" data-sort="${key}">${label}</button>` : label}</th>`;
   const rowsFor = {
     players(list) {
@@ -170,15 +181,15 @@
         ? `<tr><th class="num" scope="col">#</th><th scope="col">Player</th><th scope="col">Club</th>${th('OpenElo', 'rating')}${th('Price', 'price')}${th('This week', 'rising')}<th scope="col">Season</th>${th('Pays per share a day', 'payout')}</tr>`
         : `<tr><th class="num" scope="col">#</th><th scope="col">Player</th><th scope="col">Club</th><th scope="col">Position</th>${th('Age', 'age')}${th('OpenElo', 'rating')}${th('Last match', 'week')}${th('Season', 'season')}</tr>`;
       const body = list.slice(0, shown).map((p) => {
-        const who = `<td class="who"><a href="${playerUrl(p.id)}">${escape(p.name)}</a><small>${escape(p.nation || '')}</small><span class="m-sub">${escape(p.club)}${priceSet ? '' : `, ${p.position.toLowerCase()}${p.age ? `, ${p.age}` : ''}`}</span></td>`;
+        const who = `<td class="who"><a href="${playerUrl(p.id)}">${escape(p.name)}</a>${p.active === false ? '<span class="tag-inactive">Inactive</span>' : ''}<small>${escape(p.nation || '')}</small><span class="m-sub">${escape(p.club)}${priceSet ? '' : `, ${p.position.toLowerCase()}${p.age ? `, ${p.age}` : ''}`}</span></td>`;
         if (priceSet) {
           const m = p.m;
-          return `<tr><td class="num muted rk">${p.rank}</td>${who}<td class="club"><a href="${clubUrl(p.clubId)}">${escape(p.club)}</a></td>
+          return `<tr${rowClass(p)}><td class="num muted rk">${p.rank || '–'}</td>${who}<td class="club"><a href="${clubUrl(p.clubId)}">${escape(p.club)}</a></td>
             <td class="num elo"><span class="e">${number.format(p.rating)}</span></td>
             <td class="num px">${m ? `<span class="price">${cr(m.price)}</span>` : '–'}</td><td class="num wk ${m ? direction(m.week) : ''}">${m ? signedCr(m.week) : '–'}</td>
             <td class="spark">${m ? spark(m.spark) : ''}</td><td class="num pay">${m ? cr(m.payoutDay) : '–'}</td></tr>`;
         }
-        return `<tr><td class="num muted rk">${p.rank}</td>${who}<td class="club"><a href="${clubUrl(p.clubId)}">${escape(p.club)}</a></td>
+        return `<tr${rowClass(p)}><td class="num muted rk">${p.rank || '–'}</td>${who}<td class="club"><a href="${clubUrl(p.clubId)}">${escape(p.club)}</a></td>
           <td class="muted pos">${escape(p.position)}</td><td class="num age">${p.age ?? '–'}</td>
           <td class="num elo"><span class="e">${number.format(p.rating)}</span></td>
           <td class="num wk ${direction(p.week)}">${signed(p.week)}</td><td class="num ssn ${direction(p.season)}">${signed(p.season)}</td></tr>`;
@@ -211,11 +222,13 @@
         .filter((c) => (!name || c.name.toLowerCase().includes(name)) && (!form.league.value || c.league.name === form.league.value)).sort(sorters[sort] || sorters.rating);
     }
     const age = +form.age.value;
+    const withInactive = form.inactive.checked;
     const watched = form.watched.checked ? new Set(wallet().watch) : null;
-    return players.filter((p) => (!name || p.name.toLowerCase().includes(name)) && (!watched || watched.has(p.id))
+    const rows = players.filter((p) => (withInactive || p.active !== false) && (!name || p.name.toLowerCase().includes(name)) && (!watched || watched.has(p.id))
       && (!form.league.value || p.league === form.league.value) && (!form.club.value || p.clubId === form.club.value)
       && (!form.position.value || p.position === form.position.value) && (!age || (age === 30 ? p.age >= 30 : p.age <= age))
       && (!PRICE_SORTS.includes(sort) || p.m)).sort(sorters[sort] || sorters.rating);
+    return rows.sort((a, b) => (a.active === false) - (b.active === false));   // ranked players first (the sort is stable)
   };
   const toggle = form.querySelector('.filters-toggle');
   const draw = () => {
@@ -234,7 +247,13 @@
   };
 
   toggle.addEventListener('click', () => { const open = form.classList.toggle('open'); toggle.setAttribute('aria-expanded', open); });
-  form.addEventListener('input', (event) => {
+  const loadInactive = async () => {
+    if (inactiveLoaded) return;
+    inactiveLoaded = true;
+    players = withPrices((await getRankings({ inactive: true })).players);
+  };
+  form.addEventListener('input', async (event) => {
+    if (event.target === form.inactive && form.inactive.checked) await loadInactive();
     if (event.target === form.league) fillClubs();
     if (event.target === form.sort) sort = form.sort.value;
     shown = 50; draw();
@@ -245,7 +264,8 @@
     if (b) { sort = b.dataset.sort; form.sort.value = sort; shown = 50; draw(); }
   });
   field('more').addEventListener('click', () => { shown += 50; draw(); });
-  readUrl(); setup(); draw();
+  form.querySelector('[data-field="inactive-label"]').hidden = !supportsInactive;
+  readUrl(); if (form.inactive.checked) await loadInactive(); setup(); draw();
 </script>
 </body>
 </html>

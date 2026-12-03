@@ -1,0 +1,9 @@
+# Add this block to the Caddyfile on the box, BEFORE the final `handle { respond 404 }` and after the
+# X-Origin-Secret check. The site's `ratingsApi` is then `https://<its CloudFront domain>/ratings`
+# (CloudFront must forward /ratings/* to this origin, like /data/* and /api/*).
+#
+# handle_path strips the /ratings prefix, so the service sees /meta, /players, /clubs ... as documented.
+
+	handle_path /ratings/* {
+		reverse_proxy rating-api:8082
+	}
