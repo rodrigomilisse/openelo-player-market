@@ -134,7 +134,7 @@
           <p class="done" role="status" data-field="done"></p>
           <p class="position" data-field="position"></p>
           <details class="limit" data-field="limit">
-            <summary>Or wait for a price (limit order)</summary>
+            <summary>Or wait for a price (limit order, or list shares for sale)</summary>
             <div class="limit-row">
               <label>Shares<input class="field" type="number" min="1" step="1" value="10" data-field="limit-shares"></label>
               <label>At most / at least<input class="field" type="number" min="0.01" step="0.01" data-field="limit-price"></label>
@@ -231,7 +231,10 @@
       current = await getQuote(p.id, side, v);
       const rows = [];
       let ok = false;
-      if (!current || !current.shares) {
+      if (side === 'sell' && v > 0 && (!current || !current.shares)) {
+        rows.push(['', 'No fan is bidding right now. Name your price and your shares wait in the book until a fan takes them.']);
+        rows.push(['', `<button class="button" type="button" data-rest="${Math.min(v, shares)}">List ${Math.min(v, shares)} shares at my price</button>`]);
+      } else if (!current || !current.shares) {
         rows.push(['', side === 'buy' ? 'Enter how many credits to spend.' : 'Enter how many shares to sell.']);
       } else if (side === 'buy') {
         const fans = current.fills.filter((f) => f.from === 'fans').reduce((s, f) => s + f.shares, 0);
@@ -244,7 +247,10 @@
         if (!ok) rows.push(['', `That's more than your ${cr(w.credits)} credits.`]);
       } else {
         rows.push(['To fans buying', `${current.shares} shares`], ['Average price', cr(current.average)], [`Fee (${FEES.taker * 100}%)`, cr(current.fees)]);
-        if (current.unsold) rows.push(['Not sold (no buyers left)', `${current.unsold} shares`]);
+        if (current.unsold) {
+          rows.push(['Not sold (no buyers left)', `${current.unsold} shares`]);
+          rows.push(['', `<button class="button" type="button" data-rest="${current.unsold}">List the other ${current.unsold} at my price</button>`]);
+        }
         if (current.shares <= shares) rows.push(['Takes from your next payout', `−${cr(-(await payoutEffect(w, current)))}`]);
         rows.push(['You receive', cr(current.received), 'total']);
         ok = current.shares <= shares;
@@ -289,6 +295,16 @@
         : `Sells when a fan bids at or over your price (best bid now ${b.bids[0] ? cr(b.bids[0].price) : '–'}).`;
       if (!limitPrice.value) limitPrice.value = cr(b.price * (side === 'buy' ? 0.97 : 1.03));
     };
+    // "list at my price" buttons in the sell summary open the limit form with the shares filled in
+    field('breakdown').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rest]');
+      if (!btn) return;
+      field('limit').open = true;
+      field('limit-shares').value = btn.dataset.rest;
+      drawOrders();
+      limitPrice.focus();
+      field('limit').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
     field('limit-place').addEventListener('click', async () => {
       const shares = Math.floor(+field('limit-shares').value), limit = +limitPrice.value;
       if (!(shares > 0 && limit > 0)) return;
