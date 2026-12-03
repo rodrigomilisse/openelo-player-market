@@ -1,0 +1,18 @@
+# Runs the money core (market-service) and its Redis on the box, beside rating-api. Use as an override:
+#
+#   docker compose -f compose.prod.yml -f compose.rating-api.yml -f compose.market.yml --profile market --env-file .env up -d market-service redis
+#
+# compose.prod.yml already defines both services under the profile `market`; this file maps the settings the
+# service actually reads (Spring relaxed binding: SPRING_DATASOURCE_URL ...) and sizes it for a 2 GB box.
+# The database is `market` on the box's Postgres (Flyway creates the schema on first start); it holds play money only.
+services:
+  market-service:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/market
+      SPRING_DATASOURCE_USERNAME: market
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      OPENELO_CORS_ORIGINS: ${OPENELO_CORS_ORIGINS:-}
+      OPENELO_CLOCK_MODE: system
+      JAVA_TOOL_OPTIONS: -Xmx256m -Xss512k
+    mem_limit: 420m

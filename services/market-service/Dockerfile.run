@@ -1,0 +1,9 @@
+# Runtime-only image for the EC2 box (arm64): the jar is built elsewhere (`./mvnw -DskipTests package`) and copied
+# next to this file as market-service.jar; a jar is architecture-independent.
+#   cp target/market-service-*.jar market-service.jar && docker build -f Dockerfile.run -t openelo/market-service:local .
+FROM eclipse-temurin:21-jre
+RUN useradd --system --uid 10001 --no-create-home app
+USER 10001
+COPY market-service.jar /app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app.jar"]

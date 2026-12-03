@@ -67,8 +67,7 @@ const CREDITS_ASSET = '00000000-0000-0000-0000-000000000000';
 const USER_KEY = 'openelo-play-user';
 const START_CREDITS = 1000;
 async function newPlayUser() {
-  const { userId } = await send('POST', 'users', { owner: 'play' });
-  await send('POST', 'bank/deposit', { userId, amount: START_CREDITS * UNIT });
+  const { userId } = await send('POST', 'users', { owner: 'play' });   // the server grants the starting credits
   try { localStorage.setItem(USER_KEY, userId); } catch { /* storage blocked: a new account each visit */ }
   return userId;
 }
