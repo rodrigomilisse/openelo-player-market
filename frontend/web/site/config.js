@@ -7,7 +7,7 @@ export const CONFIG = {
   // Backend services (empty: not connected). With ratingsApi every rating comes from rating-service; with
   // marketApi the play account, orders and trades run on market-service (services/*/README.md).
   ratingsApi: '/ratings',  // same origin: CloudFront forwards /ratings/* to rating-service on the EC2 box (use 'http://localhost:8082' in development)
-  marketApi: '',          // e.g. 'https://api.openelo.com/market' (or 'http://localhost:8080' in development)
+  marketApi: '/api',      // same origin: CloudFront forwards /api/* to market-service on the EC2 box (play money; use 'http://localhost:8080' in development)
   analytics: {
     plausibleDomain: '',  // Plausible: the site's domain as registered there; loads their script, no cookies
   },
