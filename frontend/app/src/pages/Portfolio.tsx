@@ -28,7 +28,6 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const value = rows.reduce((s, r) => s + r.value, 0), cost = rows.reduce((s, r) => s + r.costCents, 0);
   const proj = useMemo(() => getProjection(Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }]))), [rows.map((r) => `${r.id}:${r.shares}`).join()]);
   const pool = getPool(proj.myWeight);
-  const term = (opened: number) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(opened + 3 * 365.25 * 864e5));
   const paid = w.history.filter((h) => h.kind === 'dividend');
   const hi = Math.max(0.01, ...proj.rows.map((r: any) => r.high));
   const simulate = () => { const c = simulatePayout(); setPaidNote(c ? `Paid ${money(c)} credits across ${proj.rows.length} ${proj.rows.length === 1 ? 'player' : 'players'}. Preview only: the real payout runs once a day.` : ''); };
@@ -75,7 +74,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         {rows.length === 0 ? (
           <p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> and back your first one.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Paid</th><th className="num hide-phone">Price now</th><th className="num">Worth</th><th className="num hide-phone">Gain</th><th className="num hide-phone">Dividends so far</th><th className="num">Next payout</th><th className="num hide-phone">Matures</th></tr></thead>
+          <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Paid</th><th className="num hide-phone">Price now</th><th className="num">Worth</th><th className="num hide-phone">Gain</th><th className="num hide-phone">Dividends so far</th><th className="num">Next payout</th></tr></thead>
             <tbody>{rows.map((r) => { const pr = proj.rows.find((x: any) => x.id === r.id); return (
               <tr key={r.id} className="row" onClick={() => navigate(href.player(r.id))}>
                 <td><a href={href.player(r.id)}>{r.m?.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.m?.club}, OpenElo {int(r.m?.rating ?? 0)}</span></td>
@@ -86,7 +85,6 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
                 <td className="num hide-phone">{r.costCents ? <Change v={(r.value - r.costCents) / 100} fmt={(v) => signedMoney(toCents(v))} /> : '–'}</td>
                 <td className="num hide-phone rating">{money(r.dividendsCents ?? 0)}</td>
                 <td className="num rating">{credits(pr?.next ?? 0)}</td>
-                <td className="num hide-phone muted">{term(r.opened)}</td>
               </tr>); })}</tbody></table></div>
         )}
       </section>

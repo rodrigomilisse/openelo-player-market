@@ -15,7 +15,7 @@ function Page() {
   let body;
   switch (route.page) {
     case 'week': body = <Week />; break;
-    case 'rankings': body = <Rankings key="r" />; break;
+    case 'rankings': body = <Rankings key={`r${route.n}`} params={route.params} />; break;
     case 'watching': body = <Rankings key="w" preset="watching" />; break;
     case 'leagues': body = <Rankings key="l" preset="leagues" />; break;
     case 'player': body = <Player key={route.id} id={route.id!} />; break;

@@ -3,6 +3,8 @@ import * as mock from '@mock';
 export const getPlayer = (id: string) => mock.player(id);
 export const getClub = (id: string) => mock.club(id);
 export const getRankings = () => mock.rankings();
+/* Inactive players (no match in the last 365 days) come from rating-service; the mock world has none. */
+export const supportsInactive = false;
 export const getClubs = () => mock.clubs();
 export const getLeagues = () => mock.leagues();
 export const getWeek = () => mock.week();

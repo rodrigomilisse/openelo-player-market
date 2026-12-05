@@ -1,6 +1,6 @@
 # Feature comparison: deployed stadium site vs this app
 
-Compared on 5 December 2026. Nothing below has been changed because of it; it is a list to decide from.
+Compared on 5 December 2026. Rows marked **Done** were brought over on the owner's go-ahead the same day; the rest are still to decide.
 
 - **Deployed:** https://d399w93ve8srbz.cloudfront.net, built from branch `claude/beta-launch`
   (all 24 site files are byte-identical to `frontend/web/site/` on that branch).
@@ -13,13 +13,13 @@ Compared on 5 December 2026. Nothing below has been changed because of it; it is
 |---|---|---|
 | Data | Connected to the backends: ratings from rating-service (`/ratings`), the play market from market-service (`/api`). The server grants the 1,000 starting credits and holds positions, orders, activity and the watchlist. | Mock world only; the play wallet lives in the browser |
 | Data | Banner with three modes: mock data, research preview, beta | One "mock data" label |
-| Market rules | No redemption and no share term (ADR-0021, 3 Dec): the Matures column and the three-year text are gone; sales go only to fans' bids | **Still shows "Matures" in Portfolio and "Shares mature three years after you first buy" on the player page** |
-| Trade | When no fan is bidding for the rest, "List the other N at my price" | A sell limit order can be placed by hand, but it isn't offered when bids run out |
+| Market rules | No redemption and no share term (ADR-0021, 3 Dec): the Matures column and the three-year text are gone; sales go only to fans' bids | **Done 5 Dec:** no Matures column, no three-year text; the player page and How it works say shares are never bought back |
+| Trade | When no fan is bidding for the rest, "List the other N at my price" | **Done 5 Dec:** the sell summary says how many would stay unsold and offers "List the other N at my price" (or "List N shares at my price" when nobody bids), which opens the limit order with the shares filled in |
 | Trade | Open orders listed (with Cancel) on the trade page itself | Only in Portfolio |
 | Trade | Order book "All" to show the full depth | Top 4 on each side |
 | Trade | Slide to confirm | Hold to confirm |
-| Rankings | "Inactive players" box: players with no match in 365 days, unranked, greyed and tagged; the player page says so too | No inactive players |
-| Rankings | The view is kept in the URL (what, sort, name, league, club, watched, inactive), so it can be linked | Only the `#watching` and `#leagues` presets |
+| Rankings | "Inactive players" box: players with no match in 365 days, unranked, greyed and tagged; the player page says so too | **Done 5 Dec, same rule as deployed:** the box, greyed and tagged unranked rows, the player-page notice and the URL setting are wired; like the deployed site it needs live ratings, so with mock data the box shows as unavailable |
+| Rankings | The view is kept in the URL (what, sort, name, league, club, watched, inactive), so it can be linked | **Done 5 Dec:** `#rankings--by-…--sort-…--q-…--league-…--club-…--pos-…--age-…--watched--mine--inactive`; a plain Rankings link starts fresh; name search ignores accents |
 | Rankings | Clubs tab sortable (rating, last match, points) | Clubs by rating only |
 | Rankings | Age bands: 21 and under, 23 and under, 30 and over | 21 and under, 22 to 27, 28 and over |
 | Player | "Anyone can check this number" section | One line under the breakdown |

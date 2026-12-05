@@ -103,7 +103,7 @@ function Ticket({ p, book, price, onDone }: { p: any; book: any; price: number; 
   return (
     <div className="tk">
       <Segmented full label="Buy or sell" value={side} onChange={setSide} options={[{ value: 'buy', label: 'Buy' }, { value: 'sell', label: 'Sell' }]} />
-      <Segmented full label="When" value={kind} onChange={setKind} options={[{ value: 'now', label: 'At today’s price' }, { value: 'limit', label: 'At my price' }]} />
+      <Segmented full label="When" value={kind} onChange={setKind} options={[{ value: 'now', label: 'At today’s price' }, { value: 'limit', label: side === 'sell' ? 'List at my price' : 'At my price' }]} />
       <label className="l" htmlFor={`amt-${p.id}`}>{side === 'buy' && kind === 'now' ? 'Credits to spend' : side === 'sell' ? `Shares to sell (you hold ${int(held)})` : 'Shares to buy'}
         <span className="field"><input id={`amt-${p.id}`} name="amount" inputMode={side === 'buy' && kind === 'now' ? 'decimal' : 'numeric'} autoComplete="off" value={cur} onChange={(e) => (side === 'buy' && kind === 'now' ? setAmount(e.target.value.replace(/[^\d.,]/g, '')) : setCount(e.target.value.replace(/\D/g, '')))} aria-invalid={!!err} /><span>{side === 'buy' && kind === 'now' ? 'credits' : 'shares'}</span></span></label>
       <div className="quick">{quick.map(([l, v]) => <button key={l} type="button" aria-pressed={cur === v} onClick={() => (side === 'buy' && kind === 'now' ? setAmount(v) : setCount(v))}>{l}</button>)}</div>
@@ -114,9 +114,12 @@ function Ticket({ p, book, price, onDone }: { p: any; book: any; price: number; 
         <p className="say">That buys <b>{fmtShares(q.shares)}</b> at <b>{credits(q.average)}</b> each, fees included, and adds <b className="rating">{credits(q.payoutDay)}</b> a day to your payouts while his rating holds.</p>
         <dl>{fanN > 0 && <><dt>From fans selling</dt><dd>{fmtShares(fanN)} at {credits(fanAvg)}</dd></>}{minted && <><dt>New shares</dt><dd>{int(minted.shares)} at {credits(minted.price)}</dd></>}<dt>Fees, included</dt><dd>{credits(q.fees)}</dd><dt>You pay</dt><dd>{credits(q.spent)}</dd></dl>
       </>) : q ? (<>
-        <p className="say">You’d receive <b>{credits(q.received)}</b> for {fmtShares(q.shares)}, after {credits(q.fees)} in fees, and give up <b className="rating">{credits(q.payoutDay)}</b> a day in payouts.</p>
+        {q.shares > 0
+          ? <p className="say">You’d receive <b>{credits(q.received)}</b> for {fmtShares(q.shares)}, after {credits(q.fees)} in fees, and give up <b className="rating">{credits(q.payoutDay)}</b> a day in payouts.{q.unsold > 0 && <> Fans are bidding for no more than that, so <b>{int(q.unsold)}</b> would stay unsold.</>}</p>
+          : <p className="say">No fan is bidding right now. Name your price and your shares wait in the book until a fan takes them.</p>}
+        {q.unsold > 0 && <button type="button" className="btn press" style={{ alignSelf: 'flex-start' }} onClick={() => { setKind('limit'); setCount(String(q.unsold)); setLimit(money(toCents(book.asks[0]?.price ?? price))); }}>{q.shares > 0 ? `List the other ${int(q.unsold)} at my price` : `List ${int(q.unsold)} shares at my price`}</button>}
       </>) : null}
-      <HoldButton onConfirm={confirm} disabled={!!err || (kind === 'now' && !q)}>{kind === 'limit' ? `Hold to place the order` : q ? `Hold to ${side} ${fmtShares(q.shares)}` : `Hold to ${side}`}</HoldButton>
+      <HoldButton onConfirm={confirm} disabled={!!err || (kind === 'now' && (!q || q.shares === 0))}>{kind === 'limit' ? `Hold to place the order` : q ? `Hold to ${side} ${fmtShares(q.shares)}` : `Hold to ${side}`}</HoldButton>
       <p className="tiny faint">Play credits. A share’s price is set by fans and the public curve. It is not a claim on any real transfer fee.</p>
     </div>
   );
@@ -156,6 +159,7 @@ export function Player({ id }: { id: string }) {
           <div>
             <h2 className="lab" id="t-player">{live ? 'The player, OpenElo' : `OpenElo on ${dayYear(dates[k])}`}</h2>
             <span className="big rating"><Live value={p.history[k].rating} decimals={0} flash={false} /></span>
+            {p.active === false && <p className="small" style={{ marginTop: 8 }}><span className="tag" style={{ marginLeft: 0 }}>Inactive</span> No match in the last 365 days, so he has no rank and his shares earn no dividend.</p>}
             <p className="small muted" style={{ marginTop: 8 }}><Change v={p.change.season} fmt={signedInt} /> this season. {ordinal(p.rank.world)} of {int(p.rank.worldOf)} in the world, {ordinal(p.rank.position)} of {int(p.rank.positionOf)} {p.position.toLowerCase()}s, {ordinal(p.rank.club)} at his club.</p>
           </div>
           <section className="section" aria-labelledby="wf-t"><h3 id="wf-t">Where it comes from</h3><Waterfall parts={p.parts} rating={p.rating} /></section>
@@ -203,7 +207,7 @@ export function Player({ id }: { id: string }) {
             <ul className="book" aria-label="Fans buying, highest first">{book.bids.slice(0, 4).map((b: any) => <li key={b.price}><i style={{ width: `${Math.min(100, b.shares * 1.5)}%`, background: 'var(--up-soft)' }} /><span className="up">{credits(b.price)}</span><span className="muted">{int(b.shares)} shares</span></li>)}</ul>
           </section>
           <section className="section" aria-labelledby="pay-t"><h3 id="pay-t">What you’re paid on</h3>
-            <p className="small muted">Every day one pool pays the whole market, split by each player’s rating, never by his price. Today the pool pays out {credits(pool.payoutToday)} credits. Each of his shares earns <b className="rating">{book.payoutDay.toFixed(4)}</b> while his rating stays at {int(p.rating)}; if it rises, so does the payout. Shares mature three years after you first buy.</p>
+            <p className="small muted">Every day one pool pays the whole market, split by each player’s rating, never by his price. Today the pool pays out {credits(pool.payoutToday)} credits. Each of his shares earns <b className="rating">{book.payoutDay.toFixed(4)}</b> while his rating stays at {int(p.rating)}; if it rises, so does the payout. Shares have no end date and are never bought back: you sell to fans who are bidding.</p>
           </section>
         </section>
       </div>
