@@ -12,7 +12,7 @@ import com.openelo.market.user.UserRepository;
 import jakarta.transaction.Transactional;
 
 @Service
-class SignUp {
+public class SignUp {
 
 	private final UserRepository users;
 

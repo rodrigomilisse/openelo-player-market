@@ -1,5 +1,5 @@
 // Shared shell for every page: header with search, mock-data note, waitlist footer, formatters, chart.
-import { search, isMock, dataSource, marketBackend } from './api.js';
+import { search, isMock, dataSource, marketBackend, getAuth } from './api.js';
 import { install, tabOf } from './router.js';
 import { CONFIG } from './config.js';
 
@@ -21,7 +21,7 @@ export const param = (name) => new URLSearchParams(location.search).get(name);
 const NAV = [['index.html', 'This week'], ['rankings.html', 'Rankings'], ['portfolio.html', 'Portfolio']];
 const MORE_LINKS = [
   ['leagues.html', 'Leagues'], ['compare.html', 'Compare'], ['watchlist.html', 'Watchlist'], ['activity.html', 'Activity'],
-  ['how.html', 'How it works'], ['about.html', 'About'], ['privacy.html', 'Privacy'], ['terms.html', 'Terms'],
+  ...(marketBackend ? [['account.html', 'Account']] : []), ['how.html', 'How it works'], ['about.html', 'About'], ['privacy.html', 'Privacy'], ['terms.html', 'Terms'],
 ];
 
 /* Text tabs with a sliding underline. `root` holds <button role="tab" data-tab="x"> children; returns { select(name) }.
@@ -88,15 +88,19 @@ export function shell() {
         <input id="site-search" type="search" placeholder="Find a player or club" autocomplete="off">
         <ul class="search-results" aria-label="Search results"></ul>
       </div>
+      ${marketBackend ? '<a class="header-account" href="account.html" data-account>Sign in</a>' : ''}
       <a class="header-cta" href="#waitlist">Join the waitlist</a>
       <button class="m-search-btn" type="button" data-mobile-only aria-label="Search" aria-expanded="false">${ICON.search}</button>
     </div>`;
   const note = document.createElement('p');
   note.className = 'mock-note';
   note.innerHTML = dataSource === 'mock' ? '<strong>Mock data.</strong> <span>Every player, club and number here is fictional, generated to build the site.</span>'
-    : dataSource === 'research' ? `<strong>Research preview.</strong> <span>Ratings from the research data set, not published ratings. ${marketBackend ? 'Practice credits only; dividends are projected.' : 'Market prices are simulated.'}</span>`
-    : `<strong>Beta.</strong> <span>Real ratings from real results, still provisional while the formula is tested. ${marketBackend ? 'Practice credits only; dividends are projected.' : 'Market prices are simulated.'}</span>`;
+    : dataSource === 'research' ? `<strong>Research preview.</strong> <span>Ratings from the research data set, not published ratings. ${marketBackend ? 'Practice credits only; dividends are paid once a day from trading fees.' : 'Market prices are simulated.'}</span>`
+    : `<strong>Beta.</strong> <span>Real ratings from real results, still provisional while the formula is tested. ${marketBackend ? 'Practice credits only; dividends are paid once a day from trading fees.' : 'Market prices are simulated.'}</span>`;
   header.after(note);
+  const who = () => { const a = getAuth(), link = header.querySelector('[data-account]'); if (link) { link.textContent = a.signedIn ? a.email.split('@')[0] : 'Sign in'; link.title = a.signedIn ? `Signed in as ${a.email}` : 'Sign in or create an account'; } };
+  who();
+  document.addEventListener('openelo:auth', who);
   wireSearch(header);
   wireTheme(header);
   buildTabs(here, file);

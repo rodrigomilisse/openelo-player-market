@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('openelo-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{document.documentElement.dataset.theme='dark'}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account | OpenElo</title>
+<meta name="description" content="Sign in to keep your practice account on any device.">
+<meta property="og:site_name" content="OpenElo">
+<meta property="og:title" content="Account | OpenElo">
+<meta property="og:description" content="Sign in to keep your practice account on any device.">
+<meta property="og:image" content="og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#060B14">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;0,800;0,900;1,800;1,900&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+  .account { max-width: 520px }
+  .account form { display: grid; gap: 14px; margin-top: 16px }
+  .account label { display: grid; gap: 6px; color: var(--muted); font-size: 14px }
+  .account .field { width: 100%; border-radius: 12px }
+  .account .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+  .account .msg { min-height: 1.4em; margin: 0; color: var(--down) }
+  .account .msg.ok { color: var(--up) }
+  .account p { color: var(--muted) }
+  .account strong { color: var(--ink) }
+  .account [hidden] { display: none }
+</style>
+<link rel="stylesheet" href="mobile.css" media="(max-width: 860px), (max-height: 500px)">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body class="quiet">
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<div class="page">
+  <header data-shell="header"></header>
+  <main>
+    <section class="page-head" aria-labelledby="ac-title">
+      <h1 id="ac-title">Account</h1>
+      <p>You don't need one. Without it your practice account stays in this browser. With it you can sign in on any device and keep your credits, players and dividends.</p>
+    </section>
+
+    <section class="glass-panel account" data-field="unavailable" hidden aria-label="Account">
+      <p>Accounts need the market, which isn't connected in this preview. Your practice credits live in this browser.</p>
+    </section>
+
+    <section class="glass-panel account" data-field="in" hidden aria-label="Signed in">
+      <p>Signed in as <strong data-field="who"></strong>.</p>
+      <p>Your practice account is tied to this email. Sign out and this browser starts a new practice account; sign back in to return to this one.</p>
+      <div class="actions"><button class="button" type="button" data-field="signout">Sign out</button></div>
+      <p class="msg" role="status" data-field="msg-out"></p>
+    </section>
+
+    <section class="glass-panel account" data-field="out" hidden aria-label="Sign in or create an account">
+      <div class="text-tabs" role="tablist" aria-label="Account" data-field="tabs">
+        <button type="button" role="tab" data-tab="up" aria-selected="true">Create an account</button>
+        <button type="button" role="tab" data-tab="in" aria-selected="false">Sign in</button>
+      </div>
+      <form data-field="form" novalidate>
+        <p data-field="lead">Your current practice account, with its credits and players, gets a sign-in. Nothing is lost.</p>
+        <label>Email<input class="field" type="email" name="email" autocomplete="email" required></label>
+        <label>Password<input class="field" type="password" name="password" autocomplete="new-password" minlength="10" required>
+          <small data-field="rule">At least 10 characters.</small></label>
+        <div class="actions"><button class="button button-gold" type="submit" data-field="submit">Create account</button></div>
+        <p class="msg" role="alert" data-field="msg"></p>
+      </form>
+    </section>
+  </main>
+  <div data-shell="footer"></div>
+</div>
+<script type="module">
+  import { immersive, fieldFormation, sphereFormation } from './scene.js';
+  import { shell, field, textTabs } from './site.js';
+  import { getAuth, signUpAccount, signIn, signOut } from './api.js';
+  shell();
+  immersive({ formations: [fieldFormation(), sphereFormation({ center: [0, 3, -1], radius: 3 }), fieldFormation()], palette: ['#7FA7D8', '#FFD66B', '#7FA7D8'], dim: 0.4, shiftRight: 0,
+    keyframes: [{ at: 0, morph: 0, pos: [0, 6, 22], look: [0, 1, -6] }, { at: 1, morph: 0, pos: [-3, 7, 20], look: [0, 1, -8] }] });
+
+  let mode = 'up';
+  const form = field('form');
+  const say = (el, text, ok = false) => { el.textContent = text; el.classList.toggle('ok', ok); };
+  const draw = () => {
+    const a = getAuth();
+    field('unavailable').hidden = a.available;
+    field('in').hidden = !(a.available && a.signedIn);
+    field('out').hidden = !(a.available && !a.signedIn);
+    if (a.signedIn) field('who').textContent = a.email;
+    if (a.available && !a.signedIn) textTabs_.select(mode);
+  };
+  const textTabs_ = textTabs(field('tabs'), (name) => {
+    mode = name;
+    field('submit').textContent = name === 'up' ? 'Create account' : 'Sign in';
+    field('lead').hidden = name !== 'up';
+    field('rule').hidden = name !== 'up';
+    form.password.autocomplete = name === 'up' ? 'new-password' : 'current-password';
+    say(field('msg'), '');
+  });
+  const WORDS = { 401: 'Wrong email or password.', 409: 'That email already has an account. Sign in instead.', 422: 'Use a real email and a password of at least 10 characters.',
+    429: 'Too many tries. Wait a few minutes and try again.' };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!form.email.value || !form.password.value) { say(field('msg'), 'Enter your email and password.'); return; }
+    field('submit').disabled = true;
+    try {
+      await (mode === 'up' ? signUpAccount : signIn)(form.email.value.trim(), form.password.value);
+      form.reset();
+      draw();
+      document.dispatchEvent(new CustomEvent('openelo:auth'));
+    } catch (err) {
+      say(field('msg'), WORDS[err.status] || 'Something went wrong. Try again in a moment.');
+    } finally { field('submit').disabled = false; }
+  });
+  field('signout').addEventListener('click', async () => {
+    try { await signOut(); draw(); } catch { say(field('msg-out'), 'Could not sign out. Try again.'); }
+  });
+  draw();
+</script>
+</body>
+</html>

@@ -130,7 +130,7 @@
 </div>
 <script type="module">
   import { shell, field, escape, number, textTabs } from './site.js';
-  import { getPool, simulatePayout, checkOrders, cancelOrder, wallet as account } from './api.js';
+  import { getPool, simulatePayout, checkOrders, cancelOrder, marketBackend, wallet as account } from './api.js';
   import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown } from './market-ui.js';
   shell();
   const pool = await getPool();
@@ -164,6 +164,7 @@
       : 'Back a player and his shares start earning from the next payout.';
     field('share').textContent = rows.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of today's ${cr(pool.payoutToday)} credit payout.` : '';
     field('simulate').disabled = !rows.length;
+    field('simulate').hidden = marketBackend;   // real payouts come once a day; the preview button is for the no-backend mock
     field('positions').innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th>
       <th class="num" scope="col">Paid</th><th class="num" scope="col">Price now</th><th class="num" scope="col">Worth</th><th class="num" scope="col">Gain</th>
       <th class="num" scope="col">Dividends so far</th><th class="num" scope="col">Next payout</th></tr></thead><tbody>${rows.map((r) => `<tr>
@@ -189,7 +190,8 @@
     const paid = w.history.filter((h) => h.kind === 'dividend');
     field('history').innerHTML = paid.length ? `<ol class="rows">${paid.map((h) => `<li class="mover"><span>${new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
       <small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`).join('')}</ol>`
-      : '<p class="empty">No payouts yet. Use "Simulate the next payout" above to see how one lands.</p>';
+      : marketBackend ? '<p class="empty">No payouts yet. Dividends are paid once a day, at midnight UTC, from the fees traders pay.</p>'
+        : '<p class="empty">No payouts yet. Use "Simulate the next payout" above to see how one lands.</p>';
   };
   await draw();
   field('simulate').addEventListener('click', async () => {

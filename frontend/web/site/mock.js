@@ -363,7 +363,12 @@ export const FEES = { taker: 0.05, mint: 0.10 };
 export const POOL = { balance: 182000, drain: 0.0035, inflowDay: 640 };   // credits; share paid per day; fees and new-share money per day
 const seeded = (id) => makeRandom([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7));
 const round2 = (v) => Math.round(v * 100) / 100;
-const weightOf = (rating) => 10 ** ((rating - 2000) / 400);
+/* With a market backend the pool is real: api.js hands over the pool's next payout, the total weight held and
+   the reader's own share of it, and the formula's scale (docs/adr/0019). Without one these are made up. */
+let live = null;
+export const setLivePool = (v) => { live = v; };
+const weightOf = (rating) => live ? 2 ** (rating / live.scale) : 10 ** ((rating - 2000) / 400);
+const totalHeld = (mine) => (live ? Math.max(live.totalWeight - live.myWeight, 0) + mine : held().totalWeight + mine) || 1;
 
 let heldCache = null;
 function held() {   // how many shares fans hold in each player, and the total Elo weight held
@@ -380,8 +385,8 @@ function held() {   // how many shares fans hold in each player, and the total E
   heldCache = { shares, totalWeight: total };
   return heldCache;
 }
-const dailyPayout = () => POOL.balance * POOL.drain;
-export const payoutPerShare = (rating, extraWeight = 0) => round2(dailyPayout() * weightOf(rating) / (held().totalWeight + extraWeight) * 100) / 100;
+const dailyPayout = () => live ? live.payout : POOL.balance * POOL.drain;
+export const payoutPerShare = (rating, extraWeight = 0) => round2(dailyPayout() * weightOf(rating) / totalHeld(extraWeight) * 100) / 100;
 
 function marketOf(p) {
   const prices = p.price.map((x) => x.price);
@@ -403,7 +408,7 @@ export function market() {
 export function pool(extraWeight = 0) {
   const now = new Date();
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return { ...POOL, payoutToday: round2(dailyPayout()), totalWeight: held().totalWeight + extraWeight, nextPayoutAt: next, mock: true };
+  return { ...POOL, payoutToday: round2(dailyPayout()), totalWeight: totalHeld(extraWeight), nextPayoutAt: live?.nextPayoutAt || next, mock: !live, ...(live ? { balance: live.balance, drain: live.drain } : {}) };
 }
 
 /* If ratings stay as they are: each position's next payout. The range is what one typical match
@@ -412,7 +417,7 @@ export function projection(positions) {
   const w = getMarketWorld();
   const rows = Object.entries(positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ p: w.players.find((q) => q.id === id), ...x })).filter((x) => x.p);
   const mine = rows.reduce((s, x) => s + x.shares * weightOf(x.p.rating), 0);
-  const total = held().totalWeight + mine;
+  const total = totalHeld(mine);
   const per = (rating) => dailyPayout() * weightOf(rating) / total;
   const out = rows.map((x) => ({ id: x.p.id, name: x.p.name, club: x.p.club.name, position: x.p.position, rating: x.p.rating, shares: x.shares,
     next: round2(x.shares * per(x.p.rating)), low: round2(x.shares * per(x.p.rating - 14)), high: round2(x.shares * per(x.p.rating + 14)),

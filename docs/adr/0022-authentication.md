@@ -1,7 +1,8 @@
 # ADR-0022: Authentication: username and password first, then Google and Apple
 
 - **Status**: Proposed (plan). Two phases; phase 1 is needed for the closed beta.
-  Nothing here is built yet.
+  Beta stopgap built 2026-12-05: email and password sign-in inside market-service (see "Beta stopgap" at the end).
+  The Keycloak/gateway design below is still the plan.
 - **Date**: 2026-12-01
 
 ## Context
@@ -163,3 +164,14 @@ Requirements:
 1. Keycloak on Fargate or Cognito (decide with the AWS layout).
 2. Whether usernames are public (shown on leaderboards) or the display name is separate.
 3. Age gating and country restrictions at sign-up (needed with the legal opinion).
+
+## Beta stopgap (2026-12-05)
+
+The owner asked for accounts with email and password now, without waiting for Keycloak and a gateway.
+`market-service` has `auth/*` endpoints: sign up (optionally giving an existing anonymous play account
+its first sign-in, so credits and shares stay), log in, session, log out. Passwords are BCrypt hashes
+(`credentials`), session tokens are random, stored only as SHA-256 (`sessions`), sent as an `HttpOnly`,
+`Secure`, `SameSite=Lax` cookie on the site's own origin (`/api`, same CloudFront domain). An account that
+has a sign-in refuses writes without its cookie; anonymous play accounts stay open. Sign-in is optional
+and linked from the header. Missing against the plan above: email verification, password reset, a
+breached-password list, CSRF token, Google and Apple, roles. Replace with the Keycloak design before real money.

@@ -8,8 +8,14 @@ Same box and database server as rating-api (`docs/deploy-rating-api.md`). Play m
 - **Blocked at Caddy** (403): `/api/bank/*` (deposit and withdraw: no limits, no authentication), `/api/dev/*`
   (the manual clock, also off unless `openelo.clock.mode=manual`), `/api/actuator/*`.
 - Starting credits are granted by the server at `POST users {owner:"play"}`: 1,000 credits, once per account.
-- There is no authentication yet (ADR-0022): a play account is its id, kept in the browser. Anyone who knows an id
-  can act as it, and anyone can open any number of accounts. Rate limiting is not in place.
+- Sign-in is optional (ADR-0022, phase 1 built into this service for the beta): `/auth/signup`, `/auth/login`,
+  `/auth/session`, `/auth/logout`, email and password, BCrypt hashes, a 30-day `HttpOnly` `openelo_session` cookie.
+  An account with a sign-in only accepts writes carrying its own cookie (`AuthFilter`). A play account without one is
+  still just its id, so anyone who knows that id can act as it, and anyone can open any number of accounts. No password
+  reset or email check yet, no rate limiting beyond 10 failed logins per email (15 minutes lockout, in memory).
+- Dividends: hourly job pays the UTC day once (`dividend_runs`). It reads ratings from `OPENELO_RATINGS_URL`
+  (default `http://rating-api:8082`); if that is down the day waits and retries. The pool is the `dividend-pool`
+  platform account (`platform_accounts`), which every mint and trade fee goes to.
 - No redemption (ADR-0021): `POST curve/redeem` and the SELL quote answer 410.
 
 ## Start

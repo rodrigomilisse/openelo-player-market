@@ -39,7 +39,7 @@ class Trade extends ATransaction<Trade> {
 		this.postings = new ArrayList<>(3);
 		if (taker.getSide() == Side.BUY) {
 			Posting paymentToSeller = new Posting(takerAccount, makerAccount, value, platform.getCreditsId());
-			Posting feeToPlatform = new Posting(takerAccount, platform.getAccountId(), fee, platform.getCreditsId());
+			Posting feeToPlatform = new Posting(takerAccount, platform.getPoolAccountId(), fee, platform.getCreditsId());
 			Posting sharesToBuyer = new Posting(makerEscrow, takerAccount, shareAmount, share);
 
 			this.postings.add(paymentToSeller);
@@ -48,7 +48,7 @@ class Trade extends ATransaction<Trade> {
 		} else {
 			long proceeds = Math.subtractExact(value, fee);
 			Posting proceedsToSeller = new Posting(makerEscrow, takerAccount, proceeds, platform.getCreditsId());
-			Posting feeToPlatform = new Posting(makerEscrow, platform.getAccountId(), fee, platform.getCreditsId());
+			Posting feeToPlatform = new Posting(makerEscrow, platform.getPoolAccountId(), fee, platform.getCreditsId());
 			Posting sharesToBuyer = new Posting(takerAccount, makerAccount, shareAmount, share);
 
 			this.postings.add(proceedsToSeller);

@@ -260,6 +260,7 @@ public class MarketReads {
 				            WHEN EXISTS (SELECT 1 FROM trades x WHERE x.id = m.id) THEN 'trade'
 				            WHEN EXISTS (SELECT 1 FROM deposits x WHERE x.id = m.id) THEN 'deposit'
 				            WHEN EXISTS (SELECT 1 FROM withdrawals x WHERE x.id = m.id) THEN 'withdrawal'
+			            WHEN EXISTS (SELECT 1 FROM dividend_payments x WHERE x.id = m.id) THEN 'dividend'
 				            ELSE 'other' END,
 				       mv.asset_id, mv.delta
 				FROM moves mv JOIN market_transactions m ON m.ledger_transaction_id = mv.transaction_id

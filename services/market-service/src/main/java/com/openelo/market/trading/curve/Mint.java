@@ -29,7 +29,7 @@ public class Mint extends ATransaction<Mint> {
 
 		Id<IAccount> poolAccount = shareService.getPoolAccountId(playerShare);
 		Posting backingToPool = new Posting(userAccount, poolAccount, quote.backing(), platform.getCreditsId());
-		Posting revenueToPlatform = new Posting(userAccount, platform.getAccountId(), quote.revenue(),
+		Posting revenueToPlatform = new Posting(userAccount, platform.getPoolAccountId(), quote.revenue(),
 				platform.getCreditsId());
 		Posting sharesToUser = new Posting(poolAccount, userAccount, shareAmount, playerShare);
 

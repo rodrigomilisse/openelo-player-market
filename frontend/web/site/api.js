@@ -5,8 +5,8 @@
 //   2. otherwise a data/ folder written by the guarded build (static pages for search engines).
 //   3. otherwise the mock world (mock.js), for previews.
 // CONFIG.marketApi set: the play wallet, positions, orders, watchlist and trades live in market-service.
-// Not set: they live in this browser only. Dividends are projected in the browser until dividend-service
-// exists (docs/adr/0020-dividend-service.md).
+// Not set: they live in this browser only. With a market backend dividends are paid once a day by market-service
+// (the pool is its fee account) and the next payout is projected here from the real pool; without one it is all simulated.
 import * as mock from './mock.js';
 import { CONFIG } from './config.js';
 
@@ -53,7 +53,7 @@ function simulatedPrice(id, ratings, dates) {
 
 const mk = (path, init) => fetchJson(`${MARKET}/${path}`, init);
 const send = (method, path, body) => fetch(`${MARKET}/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
-  .then(async (r) => { if (!r.ok) throw new Error(`${method} ${path}: ${r.status}`); return r.status === 204 ? null : r.json().catch(() => null); });
+  .then(async (r) => { if (!r.ok) throw Object.assign(new Error(`${method} ${path}: ${r.status}`), { status: r.status }); return r.status === 204 ? null : r.json().catch(() => null); });
 const marketConfig = MARKET ? await mk('market/config') : null;
 const market = !!marketConfig;                   // the market backend answered
 const UNIT = marketConfig?.creditUnit || 1000;   // ledger units per credit
@@ -72,10 +72,16 @@ async function newPlayUser() {
   return userId;
 }
 let userId = null;
+let session = { signedIn: false };               // email and password sign-in (optional): { signedIn, userId, email }
+const remember = (id) => { try { localStorage.setItem(USER_KEY, id); } catch { /* storage blocked */ } };
 if (market) {
-  try { userId = localStorage.getItem(USER_KEY); } catch { /* */ }
-  if (userId && !(await mk(`users/${userId}/watchlist`))) userId = null;   // unknown to this backend: start again
-  if (!userId) userId = await newPlayUser().catch(() => null);
+  session = (await mk('auth/session')) || session;
+  if (session.signedIn) { userId = session.userId; remember(userId); }
+  else {
+    try { userId = localStorage.getItem(USER_KEY); } catch { /* */ }
+    if (userId && !(await mk(`users/${userId}/watchlist`))) userId = null;   // unknown to this backend: start again
+    if (!userId) userId = await newPlayUser().catch(() => null);
+  }
 }
 const marketLive = market && !!userId;
 
@@ -241,18 +247,31 @@ let account = fresh();
 const nameOf = (id) => mock.marketPlayers().find((p) => p.id === id)?.name || id;
 async function refreshAccount() {
   if (!marketLive) return;
-  const [balances, positions, watch, orders, activity] = await Promise.all([
+  const [balances, positions, watch, orders, activity, pool, paid] = await Promise.all([
     mk(`users/${userId}/balances`), mk(`users/${userId}/positions`), mk(`users/${userId}/watchlist`),
-    mk(`users/${userId}/orders?status=open`), mk(`users/${userId}/activity`)]);
+    mk(`users/${userId}/orders?status=open`), mk(`users/${userId}/activity`), mk('dividends/pool'), mk(`users/${userId}/dividends`)]);
+  // the real pool feeds the projection (mock.js); without ratings behind it the numbers stay illustrative
+  if (pool?.payout != null && pool.totalWeight != null) {
+    mock.setLivePool({ scale: pool.ratingScale, payout: pool.payout, totalWeight: pool.totalWeight, myWeight: paid?.weight || 0,
+      balance: pool.balance, drain: pool.dailyRate, nextPayoutAt: Date.parse(pool.nextPayoutAt) });
+  }
+  const byDay = new Map();   // dividends paid, one history line a day
+  const paidBy = new Map();  // and what each player has paid you in all
+  for (const d of paid?.payouts || []) paidBy.set(d.playerId, (paidBy.get(d.playerId) || 0) + d.amount);
+  for (const d of paid?.payouts || []) {
+    const day = byDay.get(d.day) || { at: Date.parse(`${d.day}T00:00:00Z`), kind: 'dividend', credits: 0, rows: [] };
+    day.credits += d.amount; day.rows.push({ id: d.playerId, name: nameOf(d.playerId), credits: d.amount });
+    byDay.set(d.day, day);
+  }
   const opened = new Map();
   for (const a of (activity || []).slice().reverse()) if (a.playerId && a.shares > 0 && !opened.has(a.playerId)) opened.set(a.playerId, Date.parse(a.at));
   account = {
     credits: credits(balances?.available?.[CREDITS_ASSET] || 0),
-    positions: Object.fromEntries((positions || []).filter((x) => x.playerId).map((x) => [x.playerId, { shares: x.shares, cost: credits(x.cost), opened: opened.get(x.playerId) }])),
+    positions: Object.fromEntries((positions || []).filter((x) => x.playerId).map((x) => [x.playerId, { shares: x.shares, cost: credits(x.cost), opened: opened.get(x.playerId), dividends: paidBy.get(x.playerId) || 0 }])),
     watch: watch || [],
     orders: (orders || []).map((o) => ({ id: o.orderId, playerId: o.playerId, name: nameOf(o.playerId), side: o.side.toLowerCase(), shares: o.remaining, limit: credits(o.limitPrice), at: Date.parse(o.createdAt) })),
-    history: (activity || []).filter((a) => a.playerId && a.shares).map((a) => ({ at: Date.parse(a.at), kind: a.shares > 0 ? 'buy' : 'sell', id: a.playerId, name: nameOf(a.playerId), shares: Math.abs(a.shares), credits: credits(a.credits) })),
-    dividends: 0,
+    history: [...byDay.values(), ...(activity || []).filter((a) => a.playerId && a.shares).map((a) => ({ at: Date.parse(a.at), kind: a.shares > 0 ? 'buy' : 'sell', id: a.playerId, name: nameOf(a.playerId), shares: Math.abs(a.shares), credits: credits(a.credits) }))].sort((a, b) => b.at - a.at),
+    dividends: paid?.totalPaid || 0,
   };
 }
 await refreshAccount();
@@ -332,6 +351,21 @@ export function toggleWatch(id) {
   w.watch = w.watch.includes(id) ? w.watch.filter((x) => x !== id) : [...w.watch, id];
   saveWallet(w);
   return w.watch.includes(id);
+}
+
+/* Optional sign-in with an email and a password (market backend only). The play account you already have is kept:
+   signing up gives it a sign-in, so its credits and shares stay. Signing in on another browser switches to that account. */
+export const getAuth = () => ({ available: marketLive, signedIn: !!session.signedIn, email: session.email || null });
+const signedAs = async (r) => { session = { signedIn: true, userId: r.userId, email: r.email }; userId = r.userId; remember(userId); await refreshAccount(); return getAuth(); };
+export const signUpAccount = async (email, password) => signedAs(await send('POST', 'auth/signup', { email, password, userId }));
+export const signIn = async (email, password) => signedAs(await send('POST', 'auth/login', { email, password }));
+export async function signOut() {
+  await send('POST', 'auth/logout').catch(() => null);
+  session = { signedIn: false };
+  try { localStorage.removeItem(USER_KEY); } catch { /* */ }
+  userId = await newPlayUser();   // a fresh practice account; the signed-in one is waiting behind its password
+  await refreshAccount();
+  return getAuth();
 }
 
 /* Preview only: pay the next daily dividend now, as if the day had ended. Payouts need dividend-service
