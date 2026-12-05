@@ -1,0 +1,60 @@
+# Feature comparison: deployed stadium site vs this app
+
+Compared on 5 December 2026. Nothing below has been changed because of it; it is a list to decide from.
+
+- **Deployed:** https://d399w93ve8srbz.cloudfront.net, built from branch `claude/beta-launch`
+  (all 24 site files are byte-identical to `frontend/web/site/` on that branch).
+- **This app:** `frontend/app/` on `claude/awesome-dirac-3plf68`, direction C, previewed at
+  https://claude.ai/artifact/M1fAVyKFPkauGx4qDkUiSB
+
+## Only on the deployed site
+
+| Area | Feature | This app today |
+|---|---|---|
+| Data | Connected to the backends: ratings from rating-service (`/ratings`), the play market from market-service (`/api`). The server grants the 1,000 starting credits and holds positions, orders, activity and the watchlist. | Mock world only; the play wallet lives in the browser |
+| Data | Banner with three modes: mock data, research preview, beta | One "mock data" label |
+| Market rules | No redemption and no share term (ADR-0021, 3 Dec): the Matures column and the three-year text are gone; sales go only to fans' bids | **Still shows "Matures" in Portfolio and "Shares mature three years after you first buy" on the player page** |
+| Trade | When no fan is bidding for the rest, "List the other N at my price" | A sell limit order can be placed by hand, but it isn't offered when bids run out |
+| Trade | Open orders listed (with Cancel) on the trade page itself | Only in Portfolio |
+| Trade | Order book "All" to show the full depth | Top 4 on each side |
+| Trade | Slide to confirm | Hold to confirm |
+| Rankings | "Inactive players" box: players with no match in 365 days, unranked, greyed and tagged; the player page says so too | No inactive players |
+| Rankings | The view is kept in the URL (what, sort, name, league, club, watched, inactive), so it can be linked | Only the `#watching` and `#leagues` presets |
+| Rankings | Clubs tab sortable (rating, last match, points) | Clubs by rating only |
+| Rankings | Age bands: 21 and under, 23 and under, 30 and over | 21 and under, 22 to 27, 28 and over |
+| Player | "Anyone can check this number" section | One line under the breakdown |
+| Player | Matches: Last 10 or Season | First 6, or all |
+| Player | "Linked with" club chips in If he moved | Linked clubs are a group in the dropdown |
+| Player | Share uses the phone's share sheet, with copy as fallback | Copy link only |
+| Compare | Pick any player by typing a name | Dropdown of the top 400 (plus the current two) |
+| Watchlist | A page with a Remove button per player | "Watched only" filter in Rankings; unwatch from the player page |
+| Activity | Its own page, with "Reset practice account" | Recent activity in Portfolio; reset in More |
+| About | Separate Privacy and Terms pages; Contact section | One short draft paragraph on About; no contact |
+| Shell | Waitlist button in the header and in the More sheet | Waitlist in the footer only |
+| Shell | Page changes keep visited pages alive and prefetch links | Instant in-app changes (no prefetch needed) |
+| Publishing | Works with the guarded build: pre-rendered crawlable pages, runtime noindex for mock, production gate | Preview only (noindex), no build integration |
+| Look | 3D stadium, particles, scroll tour | Dropped on purpose |
+
+## Only in this app
+
+| Area | Feature |
+|---|---|
+| This week | Only biggest risers and fallers, with a players or clubs dropdown (owner's request, 1 Dec). The deployed page still has the top ten, clubs that moved and the story hero |
+| Player | The player and the share on one page (no separate trade page); on phones a side switch, a sticky trade bar and a bottom-sheet ticket |
+| Player | Live price that rolls digit by digit with a blue or orange flash (simulated ticks) |
+| Player | Waterfall chart of how the rating adds up; his season against his club's on one chart |
+| Portfolio | One page, no tabs: holdings, open orders, dividends section and recent activity together |
+| Rankings | "I hold" filter; leagues as rows that open their clubs, with a "By rating" column; Filters sheet on phones with Clear all and a result count |
+| Shell | Back button on player, club and compare; Cmd/Ctrl+K search for players and clubs; the logo always returns home |
+| Look | Grey, calm design (direction C); dark and light grey themes |
+
+## Same feature, both
+
+This week risers and fallers; rankings of players, clubs and leagues with name, league, club, position and
+watched filters and the sorts (OpenElo, last match, season, age, price, rising, payout for the price); the
+player's rating breakdown, season against club, what moved him, if he moved, neighbours, watch and compare;
+club page (rating, season, results, who carries the team); compare (part by part, both seasons); buy by
+amount, sell by shares, limit orders, fees and quote breakdown; portfolio totals, first-visit steps, next
+payout with countdown and range, simulate payout, holdings with paid, price now, worth, gain, dividends so
+far and next payout, open orders with cancel, the dividends explanation, pool figures, payout per player
+with range bars, payouts received; How it works with the questions; theme; search; waitlist; mock labels.

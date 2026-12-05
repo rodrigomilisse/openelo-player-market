@@ -108,7 +108,10 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         <div className="cols">
           <section className="section" aria-labelledby="how-t">
             <h3 id="how-t">How your slice is worked out</h3>
-            <p className="formula">His weight = 10<sup>rating ÷ 400</sup><br />Your payout = today’s payout × your weight ÷ all weight held</p>
+            <dl className="formula">
+              <div><dt>A player’s weight</dt><dd>10 to the power of his rating ÷ 400</dd></div>
+              <div><dt>Your payout</dt><dd>today’s payout × your weight ÷ all the weight held</dd></div>
+            </dl>
             <p className="small muted">A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn’t matter, only his rating and how much weight everyone else holds. When more fans buy, each share’s slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
           </section>
           <section className="section" aria-labelledby="hist-t">

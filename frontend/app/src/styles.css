@@ -71,7 +71,11 @@ li.row, a.row { display: grid; align-items: center; gap: 12px; padding: 11px 8px
 .panel.intro { display: flex; flex-direction: column; gap: 12px; }
 .steps { list-style: decimal; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); max-width: 70ch; }
 .steps strong { color: var(--ink); font-weight: 600; }
-.formula { font-size: 15px; line-height: 1.8; background: var(--well); border-radius: 12px; padding: 12px 16px; }
+.formula { display: flex; flex-direction: column; gap: 10px; }
+.formula div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.formula dt { font-size: 13px; color: var(--muted); }
+.formula dd { font-size: 15px; }
+@media (max-width: 899px) { .formula div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .facts.pool { background: var(--panel); border-radius: 16px; padding: 18px 20px; }
 .range { position: relative; display: block; width: 160px; height: 8px; border-radius: 4px; background: var(--well); }
 .range i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--rating-soft); }
