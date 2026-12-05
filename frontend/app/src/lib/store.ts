@@ -9,12 +9,20 @@ export interface Order { id: string; playerId: string; name: string; side: 'buy'
 export interface Event { at: number; kind: 'buy' | 'sell' | 'dividend'; id?: string; name?: string; shares?: number; cents: number; rows?: { id: string; name: string; cents: number }[] }
 export interface Wallet { cents: number; positions: Record<string, Position>; watch: string[]; history: Event[]; dividendsCents: number; orders: Order[] }
 
-const KEY = 'openelo-app-wallet-v2';
+const BASE = 'openelo-app-wallet-v3';
+let KEY: string | null = null;   // set by switchWallet: the practice wallet, or the signed-in account's
 const fresh = (): Wallet => ({ cents: 100_000, positions: {}, watch: [], history: [], dividendsCents: 0, orders: [] });
-function load(): Wallet { try { const w = JSON.parse(localStorage.getItem(KEY) || 'null'); if (w && typeof w.cents === 'number') return { ...fresh(), ...w }; } catch { /* blocked */ } return fresh(); }
+function load(): Wallet { if (!KEY) return fresh(); try { const w = JSON.parse(localStorage.getItem(KEY) || 'null'); if (w && typeof w.cents === 'number') return { ...fresh(), ...w }; } catch { /* blocked */ } return fresh(); }
 let state = load();
 const subs = new Set<() => void>();
-function save(next: Wallet) { state = next; try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* lasts this visit */ } subs.forEach((f) => f()); }
+function save(next: Wallet) { state = next; try { if (KEY) localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* lasts this visit */ } subs.forEach((f) => f()); }
+/* Without an account the practice wallet lives under one key in this browser; an account has its own.
+   Called by auth: sign-up keeps the practice wallet (it moves to the account), sign-out starts a fresh one. */
+const PRACTICE = `${BASE}:practice`;
+const keyFor = (email: string | null) => (email ? `${BASE}:${email.toLowerCase()}` : PRACTICE);
+export function switchWallet(email: string | null) { const k = keyFor(email); if (k === KEY) return; KEY = k; state = load(); subs.forEach((f) => f()); }
+export function attachPracticeTo(email: string) { try { localStorage.setItem(keyFor(email), JSON.stringify(state)); localStorage.removeItem(PRACTICE); } catch { /* blocked */ } KEY = null; switchWallet(email); }
+export function freshPractice() { try { localStorage.removeItem(PRACTICE); } catch { /* blocked */ } KEY = null; switchWallet(null); }
 export const useWallet = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
 export const wallet = () => state;
 

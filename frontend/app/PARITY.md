@@ -1,6 +1,6 @@
 # Feature comparison: deployed stadium site vs this app
 
-Compared on 5 December 2026. Rows marked **Done** were brought over on the owner's go-ahead the same day; the rest are still to decide.
+Compared on 5 December 2026, and again after the deployed site's update that day (commit `fde08e6`: accounts, real daily dividends). Rows marked **Done** were brought over on the owner's go-ahead the same day; the rest are still to decide.
 
 - **Deployed:** https://d399w93ve8srbz.cloudfront.net, built from branch `claude/beta-launch`
   (all 24 site files are byte-identical to `frontend/web/site/` on that branch).
@@ -30,6 +30,9 @@ Compared on 5 December 2026. Rows marked **Done** were brought over on the owner
 | Watchlist | A page with a Remove button per player | "Watched only" filter in Rankings; unwatch from the player page |
 | Activity | Its own page, with "Reset practice account" | Recent activity in Portfolio; reset in More |
 | About | Separate Privacy and Terms pages; Contact section | One short draft paragraph on About; no contact |
+| Accounts | Optional email-and-password account (`account.html`, header link "Sign in" or your email name, "Account" in More): without one the practice account stays in the browser; creating one keeps its credits and players; signing out starts a fresh practice account; signing back in returns to yours. Needs the market backend | **Done 5 Dec, same rules and messages:** `#account`, header link, "Account" in More. In this preview accounts are kept in the browser (passwords only as a hash), because there is no backend here |
+| Dividends | With the backend, market-service pays once a day (00:00 UTC) 0.35% of the fee pool over all shares held, weight 2^(rating ÷ 96), inactive players weigh nothing; the Simulate button is hidden and the empty state says payouts come at midnight UTC | Simulated payouts only (mock pool, weight 10^(rating ÷ 400)) |
+| Dividends | **Inconsistency on the deployed site:** its Portfolio still explains the weight as 10^(rating ÷ 400), while its backend uses 2^(rating ÷ 96) | Same text as the deployed page; to settle together |
 | Shell | Waitlist button in the header and in the More sheet | Waitlist in the footer only |
 | Shell | Page changes keep visited pages alive and prefetch links | Instant in-app changes (no prefetch needed) |
 | Publishing | Works with the guarded build: pre-rendered crawlable pages, runtime noindex for mock, production gate | Preview only (noindex), no build integration |

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Footer, Palette, PhoneTabs, TopBar } from './components/Shell';
 import { Toasts } from './components/ui';
 import { About } from './pages/About';
+import { Account } from './pages/Auth';
+import './lib/auth';
 import { Club, Compare, Rankings, Week } from './pages/Browse';
 import { Player } from './pages/Player';
 import { Portfolio } from './pages/Portfolio';
@@ -24,6 +26,7 @@ function Page() {
     case 'portfolio': body = <Portfolio />; break;
     case 'dividends': body = <Portfolio focus="dividends" />; break;
     case 'about': body = <About />; break;
+    case 'account': body = <Account />; break;
     default: body = <div className="page narrow"><h1>This page doesn’t exist</h1><p className="muted">The link may be out of date. <a className="link" href={href.week}>Go to this week</a>.</p></div>;
   }
   return (<>

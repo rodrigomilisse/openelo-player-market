@@ -2,7 +2,7 @@
 // #week, #rankings, #watching, #portfolio, #dividends (Portfolio, at its dividends section), #about, #player-<id>, #club-<id>, #compare-<a>--<b>.
 import { useEffect, useState } from 'react';
 export type Route = { page: string; id?: string; id2?: string; params?: Record<string, string>; n?: number };
-const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'dividends', 'about'];
+const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'dividends', 'about', 'account'];
 export function parse(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#/, ''));
   if (!h) return { page: 'week' };
@@ -13,7 +13,7 @@ export function parse(hash: string): Route {
   return { page: 'notfound' };
 }
 export const href = {
-  week: '#week', rankings: '#rankings', watching: '#watching', leagues: '#leagues', portfolio: '#portfolio', about: '#about',
+  week: '#week', rankings: '#rankings', watching: '#watching', leagues: '#leagues', portfolio: '#portfolio', about: '#about', account: '#account',
   player: (id: string) => `#player-${id}`, club: (id: string) => `#club-${id}`, compare: (a?: string, b?: string) => `#compare-${a ?? ''}--${b ?? ''}`,
 };
 /* A rankings view as a linkable hash: #rankings--by-clubs--sort-price--league-northern-league--watched */

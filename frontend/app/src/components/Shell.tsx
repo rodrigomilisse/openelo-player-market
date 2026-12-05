@@ -6,6 +6,7 @@ import { int } from '../lib/format';
 import type { Theme } from '../lib/prefs';
 import { href, type Route } from '../lib/router';
 import { reset, useWallet } from '../lib/store';
+import { useSession } from '../lib/auth';
 import { Live } from './Live';
 import { useToast } from './ui';
 
@@ -25,7 +26,7 @@ const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
   [href.rankings, 'Rankings', 'rank', ['rankings', 'watching', 'leagues']],
   [href.portfolio, 'Portfolio', 'wallet', ['portfolio', 'dividends']],
 ];
-const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.about, 'How it works and about']];
+const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.account, 'Account'], [href.about, 'How it works and about']];
 
 function MoreMenu({ onClose, theme, setTheme, inSheet = false }: { onClose: () => void; theme: Theme; setTheme: (t: Theme) => void; inSheet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null); const toast = useToast();
@@ -42,7 +43,7 @@ function MoreMenu({ onClose, theme, setTheme, inSheet = false }: { onClose: () =
 }
 
 export function TopBar({ route, onSearch, theme, setTheme }: { route: Route; onSearch: () => void; theme: Theme; setTheme: (t: Theme) => void }) {
-  const w = useWallet(); const [more, setMore] = useState(false);
+  const w = useWallet(); const session = useSession(); const [more, setMore] = useState(false);
   return (
     <header className="top">
       <div className="in">
@@ -56,6 +57,7 @@ export function TopBar({ route, onSearch, theme, setTheme }: { route: Route; onS
         <button type="button" className="iconbtn hide-desk" aria-label="Search players and clubs" onClick={onSearch}><Svg d={Icon.search} /></button>
         <button type="button" className="iconbtn" aria-label={`Theme: ${theme}. Switch theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}><Svg d={theme === 'light' ? Icon.sun : Icon.moon} /></button>
         <span className="bal">Play credits <b><Live value={w.cents / 100} /></b></span>
+        <a className="acct-link" href={href.account} aria-current={route.page === 'account' ? 'page' : undefined} title={session ? `Signed in as ${session.email}` : 'Sign in or create an account'}>{session ? session.email.split('@')[0] : 'Sign in'}</a>
       </div>
     </header>
   );
