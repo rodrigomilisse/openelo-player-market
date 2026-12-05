@@ -62,7 +62,7 @@ export function shell() {
   if (isMock) keepOutOfSearch();
   if (marketBackend) {   // the practice account lives on the test market, not in this browser
     document.querySelectorAll('.preview-note[data-note="play"]').forEach((p) => {
-      p.innerHTML = '<strong>Play money.</strong> Practice credits with no value, on a test market. Prices come from the curve and from fans\' orders; dividends are projected.';
+      p.innerHTML = '<strong>Play money.</strong> Practice credits with no value, on a test market. Prices come from the curve and from fans\' orders; dividends are paid once a day from trading fees.';
     });
   }
   const header = document.querySelector('[data-shell="header"]');

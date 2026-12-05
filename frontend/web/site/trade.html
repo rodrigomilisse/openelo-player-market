@@ -222,11 +222,13 @@
       const after = await getProjection({ ...w.positions, [p.id]: pos });
       return after.next - before.next;
     };
+    const unit = Math.max(b.newShare || 0, b.price || 0, 1) * 1.1;   // what one share costs, with the fee, so the buttons always buy something
+    amount.value = Math.ceil(3 * unit);
     const update = async () => {
       const { w, shares } = position();
       const v = Math.max(0, +amount.value || 0);
       field('quick').innerHTML = side === 'buy'
-        ? [50, 100, 250].map((x) => `<button type="button" data-v="${x}">${x}</button>`).join('') + `<button type="button" data-v="${Math.floor(w.credits)}">All</button>`
+        ? [1, 3, 10].map((n) => `<button type="button" data-v="${Math.ceil(n * unit)}">${n} share${n === 1 ? '' : 's'}</button>`).join('') + `<button type="button" data-v="${Math.floor(w.credits)}">All</button>`
         : [0.25, 0.5, 1].map((f) => `<button type="button" data-v="${Math.max(1, Math.floor(shares * f))}">${f === 1 ? 'All' : `${f * 100}%`}</button>`).join('');
       current = await getQuote(p.id, side, v);
       const rows = [];
@@ -235,7 +237,7 @@
         rows.push(['', 'No fan is bidding right now. Name your price and your shares wait in the book until a fan takes them.']);
         rows.push(['', `<button class="button" type="button" data-rest="${Math.min(v, shares)}">List ${Math.min(v, shares)} shares at my price</button>`]);
       } else if (!current || !current.shares) {
-        rows.push(['', side === 'buy' ? 'Enter how many credits to spend.' : 'Enter how many shares to sell.']);
+        rows.push(['', side === 'buy' ? (v > 0 ? `One share costs about ${cr(unit)} credits. Spend at least that.` : 'Enter how many credits to spend.') : 'Enter how many shares to sell.']);
       } else if (side === 'buy') {
         const fans = current.fills.filter((f) => f.from === 'fans').reduce((s, f) => s + f.shares, 0);
         const minted = current.shares - fans;
@@ -266,7 +268,7 @@
       side = btn.dataset.side;
       field('side').querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === btn)));
       field('amount-label').textContent = side === 'buy' ? 'Credits to spend' : 'Shares to sell';
-      amount.value = side === 'buy' ? 100 : Math.max(1, wallet().positions[p.id]?.shares || 1);
+      amount.value = side === 'buy' ? Math.ceil(3 * unit) : Math.max(1, wallet().positions[p.id]?.shares || 1);
       update();
     });
     field('quick').addEventListener('click', (e) => { const btn = e.target.closest('[data-v]'); if (btn) { amount.value = btn.dataset.v; update(); } });
