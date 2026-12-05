@@ -241,8 +241,8 @@
       } else if (side === 'buy') {
         const fans = current.fills.filter((f) => f.from === 'fans').reduce((s, f) => s + f.shares, 0);
         const minted = current.shares - fans;
-        if (fans) rows.push(['From fans selling', `${fans} shares`]);
-        if (minted) rows.push(['New shares', `${minted} shares`]);
+        if (fans) rows.push(['Bought from fans selling', `${fans} shares`]);
+        if (minted) rows.push([fans ? 'Minted new (no more sellers)' : 'Minted new: nobody is selling', `${minted} new shares`]);
         rows.push(['Average price', cr(current.average)], [`Fees (${FEES.taker * 100}% / ${FEES.mint * 100}% new)`, cr(current.fees)], ['Adds to your next payout', `+${cr(await payoutEffect(w, current))}`]);
         rows.push(['You pay', `${cr(current.spent)} for ${current.shares} shares`, 'total']);
         ok = current.spent <= w.credits + 1e-9;
@@ -260,7 +260,7 @@
       }
       field('breakdown').innerHTML = rows.map(([k, v, cls]) => `<div class="${cls || ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('');
       slider.disabled = !ok;
-      field('slide-label').textContent = ok ? (side === 'buy' ? `Slide to buy ${current.shares} shares` : `Slide to sell ${current.shares} shares`) : 'Adjust the order';
+      field('slide-label').textContent = ok ? (side === 'buy' ? (current.shares === current.fills.filter((f) => f.from === 'new').reduce((n, f) => n + f.shares, 0) ? `Slide to mint ${current.shares} new shares` : `Slide to buy ${current.shares} shares`) : `Slide to sell ${current.shares} shares`) : 'Adjust the order';
     };
     field('side').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-side]');
@@ -280,7 +280,8 @@
         await recordTrade(p.id, p.name, current);
         boxScene({ next: { href: playerUrl(p.id), label: `${p.shortName}'s rating` } });   // your squad below changes
         const done = field('done');
-        done.textContent = side === 'buy' ? `Bought ${current.shares} shares of ${p.name}.` : `Sold ${current.shares} shares of ${p.name}.`;
+        const minted = current.fills.filter((f) => f.from === 'new').reduce((n, f) => n + f.shares, 0), fans = current.shares - minted;
+        done.textContent = side === 'buy' ? (minted && fans ? `Bought ${fans} from fans and minted ${minted} new shares of ${p.name}.` : minted ? `Minted ${minted} new shares of ${p.name}.` : `Bought ${fans} shares of ${p.name} from fans.`) : `Sold ${current.shares} shares of ${p.name}.`;
         done.classList.remove('flash'); void done.offsetWidth; done.classList.add('flash');
       }
       slider.value = 0;
