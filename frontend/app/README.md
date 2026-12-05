@@ -13,7 +13,7 @@ It has the features of the stadium site (branch `claude/one-app-navigation`), in
 | `#player-<id>` | The player (rating, breakdown, season against his club, what moved him, if he moved, neighbours) and the share (live price, chart with new-share ceiling, buy or sell now or at my price, hold to confirm, your shares, order book, what you're paid on); Watch, Compare, Share |
 | `#club-<id>` | Club rating and ranks, season, results, who carries the team |
 | `#compare-<a>--<b>` | Two players part by part, both seasons |
-| `#portfolio` | One page, no tabs: next payout (countdown, range, pay-now preview), credits and shares; your players with payout and maturity; waiting orders with cancel, only when there are some; recent activity including payouts |
+| `#portfolio`, `#dividends` | One page, no tabs: first-visit "How the market works"; next payout (countdown, one-match range, your share of all rating weight, Simulate the next payout, How it’s worked out); total, credits, shares worth, price gain, dividends received; your players (shares, paid, price now, worth, gain, dividends so far, next payout, matures); open orders with cancel; Dividends (pool balance, daily drain, today’s payout, your part; the weight formula; next payout player by player with weight share, one-match range bar and total; payouts received); recent activity. `#dividends` opens it at the dividends section |
 | `#about` | How it works, the market, questions, about, draft terms and privacy |
 
 Shell: a Back button on player, club and compare pages; the logo always returns to This week; one navigation (This week, Rankings, Portfolio, More), Cmd/Ctrl+K search for players and clubs, theme
