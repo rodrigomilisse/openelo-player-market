@@ -314,3 +314,16 @@ body.quiet .header-cta { display: none }
 .kpis { border-radius: 14px }
 
 .button[hidden] { display: none }
+
+/* Cleaner: hairlines instead of fills and shadows, one corner radius for panes, tables and controls, quieter headings inside panes */
+.glass-panel { box-shadow: none; background: rgba(var(--pane-2), 0.82); padding: clamp(18px, 2.4vw, 28px) }
+.glass-panel h2 { font-size: clamp(24px, 2.3vw, 32px); line-height: 1.05 }
+.glass-panel .section-lede, .glass-panel .lede { font-size: 16px }
+.table-wrap { border-radius: 14px; box-shadow: none }
+.rows { gap: 0 }
+.rows > li, .rows > li:nth-child(odd) { background: none; border-radius: 0; border-bottom: 1px solid var(--line) }
+.rows > li:last-child { border-bottom: 0 }
+.mover { padding: 11px 2px }
+.button, select, .field, .seg { border-radius: 10px }
+.seg button { border-radius: 7px }
+.button { padding: 7px 16px }
