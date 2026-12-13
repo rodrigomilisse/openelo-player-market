@@ -55,8 +55,8 @@ export async function search(query, limit = 8) {
 export const getMarket = async () => mock.market();
 export const getBook = async (id) => mock.book(id);
 export const getQuote = async (id, side, amount) => mock.quote(id, side, amount);
-export const getPool = async (extraWeight) => mock.pool(extraWeight);
-export const getProjection = async (positions) => mock.projection(positions);
+export const getPool = async (extraWeight, opts) => mock.pool(extraWeight, opts);
+export const getProjection = async (positions, opts) => mock.projection(positions, opts);
 export const FEES = mock.FEES;
 
 /* The play-money account lives in this browser only (FEATURES.md: accounts, wallet, positions).
@@ -102,19 +102,6 @@ export function toggleWatch(id) {
   w.watch = w.watch.includes(id) ? w.watch.filter((x) => x !== id) : [...w.watch, id];
   saveWallet(w);
   return w.watch.includes(id);
-}
-
-/* Preview only: pay the next daily dividend now, as if the day had ended. */
-export function simulatePayout() {
-  const w = wallet();
-  const pr = mock.projection(w.positions);
-  if (!pr.next) return { paid: 0, rows: [] };
-  w.credits = Math.round((w.credits + pr.next) * 100) / 100;
-  w.dividends = Math.round((w.dividends + pr.next) * 100) / 100;
-  for (const r of pr.rows) { const pos = w.positions[r.id]; pos.dividends = Math.round(((pos.dividends || 0) + r.next) * 100) / 100; }
-  w.history.unshift({ at: Date.now(), kind: 'dividend', credits: pr.next, rows: pr.rows.map((r) => ({ id: r.id, name: r.name, credits: r.next })) });
-  saveWallet(w);
-  return { paid: pr.next, rows: pr.rows };
 }
 
 /* Limit orders (preview): kept in the wallet, filled when the book reaches the price.

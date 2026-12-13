@@ -26,7 +26,14 @@
   .payout p { margin: 8px 0 0; color: var(--muted) }
   .payout .clock { font-family: var(--display); font-weight: 800; font-size: 28px; color: var(--ink); font-variant-numeric: tabular-nums }
   .payout .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
-  .paid { min-height: 1.4em; color: var(--elo); font-weight: 600 }
+  .whatif { display: grid; gap: 10px; margin-top: 14px }
+  .whatif label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; color: var(--muted); font-size: 15px }
+  .whatif input[type=number] { width: 8.5em; text-align: right }
+  .whatif input[type=range] { grid-column: 1 / -1; width: 100% }
+  .whatif output { color: var(--ink); font-variant-numeric: tabular-nums }
+  .whatif-note { min-height: 1.4em; color: var(--elo); font-weight: 600 }
+  .list-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px }
+  .list-controls input[type=search] { flex: 1 1 200px; min-width: 0 }
   td small { display: block; color: var(--muted) }
   .steps { margin: 14px 0 0; padding-left: 1.2em; display: grid; gap: 8px; color: var(--muted); max-width: 75ch }
   .steps strong { color: var(--ink) }
@@ -69,16 +76,28 @@
       <div>
         <p>Paid in <span class="clock" data-field="clock"></span></p>
         <p data-field="share"></p>
+        <form class="whatif" data-field="whatif" aria-label="Change what the projection assumes" onsubmit="return false">
+          <label>Credits in the pool <input type="number" min="0" step="1000" inputmode="numeric" data-param="balance"></label>
+          <label>Paid out each day, % of the pool <input type="number" min="0" max="100" step="0.05" inputmode="decimal" data-param="drain"></label>
+          <label>Your players' ratings move by <output data-field="shift-out">0 points</output>
+            <input type="range" min="-100" max="100" step="5" value="0" data-param="shift" aria-label="Rating change in points for all your players"></label>
+        </form>
         <div class="actions">
-          <button class="button button-gold" type="button" data-field="simulate">Simulate the next payout</button>
+          <button class="button" type="button" data-field="reset-params" hidden>Back to today's figures</button>
           <a class="button" href="dividends.html">How it's worked out</a>
         </div>
-        <p class="paid" role="status" data-field="paid"></p>
+        <p class="whatif-note" role="status" data-field="whatif-note"></p>
       </div>
     </section>
 
     <section class="glass-panel" aria-labelledby="pos-title">
       <div class="section-head"><h2 id="pos-title">Your players</h2><a class="button" href="market.html">Find players</a></div>
+      <div class="list-controls" data-field="pos-controls" hidden>
+        <label class="visually-hidden" for="pos-filter">Find a player</label>
+        <input id="pos-filter" type="search" placeholder="Find a player or club" data-field="pos-filter" autocomplete="off">
+        <label class="visually-hidden" for="pos-sort">Order by</label>
+        <select id="pos-sort" data-field="pos-sort"><option value="payout">Next payout</option><option value="value">Worth</option><option value="gain">Gain</option><option value="shares">Shares</option><option value="rating">OpenElo</option><option value="name">Name</option></select>
+      </div>
       <div data-field="positions"></div>
     </section>
 
@@ -91,10 +110,18 @@
 </div>
 <script type="module">
   import { shell, field, escape, number } from './site.js';
-  import { getPool, simulatePayout, checkOrders, cancelOrder, wallet as account, SHARE_TERM_YEARS } from './api.js';
+  import { getPool, checkOrders, cancelOrder, wallet as account, SHARE_TERM_YEARS } from './api.js';
   import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown } from './market-ui.js';
   shell();
   const pool = await getPool();
+  const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
+  const param = (name) => document.querySelector(`[data-param="${name}"]`);
+  param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3);
+  const readParams = () => {
+    const num = (name, fallback) => { const v = parseFloat(param(name).value); return Number.isFinite(v) && v >= 0 ? v : fallback; };
+    return { balance: num('balance', defaults.balance), drain: Math.min(1, num('drain', defaults.drain * 100) / 100), shift: parseFloat(param('shift').value) || 0 };
+  };
+  const sorters = { payout: (r) => r.proj?.next || 0, value: (r) => r.value, gain: (r) => r.gain, shares: (r) => r.shares, rating: (r) => r.p.rating + (readParams().shift || 0) };
   // first visit: the three steps, until dismissed
   let seen = false; try { seen = !!localStorage.getItem('openelo-market-intro'); } catch { /* storage blocked */ }
   const intro = field('intro');
@@ -109,17 +136,26 @@
     field('orders-panel').hidden = !orders.length;
     field('orders').innerHTML = orders.map((o) => `<li><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.shares} <a href="${tradeUrl(o.playerId)}">${escape(o.name)}</a> at ${o.side === 'buy' ? 'most' : 'least'} ${cr(o.limit)}</span><button class="button" type="button" data-cancel="${o.id}">Cancel</button></li>`).join('');
     boxScene();
-    const { w, rows, proj, value, cost, gain } = await portfolio();
+    const params = readParams();
+    const live = await getPool(0, params);
+    const { w, rows: all, proj, value, cost, gain } = await portfolio(params);
+    const q = field('pos-filter').value.trim().toLowerCase(), by = field('pos-sort').value;
+    const rows = all.filter((r) => !q || `${r.p.name} ${r.p.club}`.toLowerCase().includes(q))
+      .sort((a, b) => by === 'name' ? a.p.name.localeCompare(b.p.name) : sorters[by](b) - sorters[by](a));
+    field('pos-controls').hidden = !all.length;
+    const changed = params.balance !== defaults.balance || params.drain !== defaults.drain || params.shift !== 0;
+    field('reset-params').hidden = !changed;
+    field('shift-out').textContent = `${params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}${Math.abs(params.shift)} points`;
+    field('whatif-note').textContent = changed ? 'This projection uses your changes, not today\'s figures.' : '';
     const total = w.credits + value;
     field('kpis').innerHTML = [[cr(total), 'Total, credits and shares'], [cr(w.credits), 'Credits to spend'], [cr(value), 'Shares worth'],
       [`<span class="${tone(gain)}">${signedCr(gain)}</span>`, 'Price gain on shares'], [`<span class="gold">${cr(w.dividends)}</span>`, 'Dividends received']]
       .map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('');
-    field('next').innerHTML = rows.length ? `${cr(proj.next)}<small>credits</small>` : `0.00<small>credits</small>`;
-    field('next-note').textContent = rows.length
+    field('next').innerHTML = all.length ? `${cr(proj.next)}<small>credits</small>` : `0.00<small>credits</small>`;
+    field('next-note').textContent = all.length
       ? `If ratings stay as they are until the payout. One typical match each could make it anywhere from ${cr(proj.low)} to ${cr(proj.high)}.`
       : 'Back a player and his shares start earning from the next payout.';
-    field('share').textContent = rows.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of today's ${cr(pool.payoutToday)} credit payout.` : '';
-    field('simulate').disabled = !rows.length;
+    field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of ${changed ? 'the' : 'today\'s'} ${cr(live.payoutToday)} credit payout.` : '';
     field('positions').innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th>
       <th class="num" scope="col">Paid</th><th class="num" scope="col">Price now</th><th class="num" scope="col">Worth</th><th class="num" scope="col">Gain</th>
       <th class="num" scope="col">Dividends so far</th><th class="num" scope="col">Next payout</th><th class="num" scope="col">Matures</th></tr></thead><tbody>${rows.map((r) => `<tr>
@@ -127,14 +163,13 @@
       <td class="num">${number.format(r.shares)}</td><td class="num muted">${r.cost ? cr(r.cost / r.shares) : '–'}</td><td class="num">${cr(r.p.price)}</td>
       <td class="num money">${cr(r.value)}</td><td class="num ${tone(r.gain)}">${r.cost ? signedCr(r.gain) : '–'}</td>
       <td class="num gold">${cr(r.dividends || 0)}</td><td class="num gold">${cr(r.proj?.next || 0)}</td><td class="num muted">${matures(r)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<p class="empty">The pitch below is empty: you don't hold anyone yet. <a href="market.html">Browse players</a> and back your first one.</p>`;
+      : all.length ? '<p class="empty">Nobody you hold matches that search.</p>' : `<p class="empty">The pitch below is empty: you don't hold anyone yet. <a href="market.html">Browse players</a> and back your first one.</p>`;
   };
   await draw();
-  field('simulate').addEventListener('click', async () => {
-    const { paid, rows } = simulatePayout();
-    field('paid').textContent = paid ? `Paid ${cr(paid)} credits across ${rows.length} player${rows.length === 1 ? '' : 's'}. (Preview: the real payout runs once a day.)` : '';
-    await draw();
-  });
+  field('whatif').addEventListener('input', draw);
+  field('reset-params').addEventListener('click', () => { param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3); param('shift').value = 0; draw(); });
+  field('pos-filter').addEventListener('input', draw);
+  field('pos-sort').addEventListener('change', draw);
   field('orders').addEventListener('click', (e) => { const b = e.target.closest('[data-cancel]'); if (b) { cancelOrder(b.dataset.cancel); draw(); } });
   document.querySelector('main').addEventListener('pageshow-again', draw);
 </script>

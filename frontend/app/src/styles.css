@@ -109,7 +109,7 @@ tr.inactive td, tr.inactive a { color: var(--muted); }
 .seg button { position: relative; border: 0; background: transparent; border-radius: 7px; padding: 6px 12px; font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .seg button[aria-checked="true"] { color: var(--ink); }
 .seg-pill { position: absolute; inset: 0; border-radius: 7px; background: var(--lift); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
-select, input[type="text"], input[type="search"], input:not([type]) { font: inherit; color: var(--ink); background: var(--lift); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+select, input[type="text"], input[type="search"], input[type="number"], input:not([type]) { font: inherit; color: var(--ink); background: var(--lift); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0; }
 select { padding-right: 28px; }
 .field { display: flex; align-items: baseline; gap: 8px; background: var(--lift); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
 .field:focus-within { border-color: var(--ink); }
@@ -258,3 +258,13 @@ details.q p { margin-top: 8px; }
 }
 @media (min-width: 900px) { .hide-desk { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; } }
+
+.whatif { display: grid; gap: 10px; margin-top: 12px; }
+.whatif label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; color: var(--muted); font-size: 14px; }
+.whatif label.wide { grid-template-columns: 1fr; }
+.whatif input[type="number"] { width: 8.5em; text-align: right; }
+.whatif input[type="range"] { width: 100%; }
+.whatif b { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.crest { display: inline-block; width: 1.2em; height: 1.2em; margin-right: 0.4em; vertical-align: -0.2em; object-fit: contain; flex: none; }
+.crest.mono { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; margin-right: 0.5em; vertical-align: -0.4em; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); font: 700 0.6em/1 var(--font); letter-spacing: 0.02em; }

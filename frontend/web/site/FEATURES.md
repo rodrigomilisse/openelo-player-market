@@ -27,7 +27,7 @@ the mechanics (fees, drain, pool, issuance) are placeholders to be replaced by t
 - [ ] **Pool stats** (`getPool`): balance, drain, today's payout, total held weight, next payout time.
 - [ ] **Projection** (`getProjection(positions)`): next payout if ratings stay as they are, per position and total, and the reader's share of held weight.
 - [ ] **Projection range**: today ±14 rating points as "one typical match". Better: from the player's next fixture and his rating volatility.
-- [ ] **Payout history** per user (Dividends, Activity). `simulatePayout()` fakes one; remove it when payouts are real.
+- [ ] **Payout history** per user (Dividends, Activity). Preview payouts are no longer faked: the portfolio shows a live projection you can edit (`getProjection(positions, { balance, drain, shift })`); history fills when real payouts exist.
 - [ ] **Payout schedule**: daily at UTC midnight assumed (countdown). Decide the real cadence.
 - [ ] **Share term / expiry** (3-year term, `SHARE_TERM_YEARS` in `api.js`). Front shows "Matures" per position from the first buy; the real rule needs per-lot terms and what happens at maturity.
 

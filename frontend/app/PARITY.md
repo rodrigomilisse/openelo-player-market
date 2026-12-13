@@ -22,7 +22,7 @@ Compared on 5 December 2026, and again after the deployed site's update that day
 | Rankings | The view is kept in the URL (what, sort, name, league, club, watched, inactive), so it can be linked | **Done 5 Dec:** `#rankings--by-…--sort-…--q-…--league-…--club-…--pos-…--age-…--watched--mine--inactive`; a plain Rankings link starts fresh; name search ignores accents |
 | Rankings | Clubs tab sortable (rating, last match, points) | Clubs by rating only |
 | Rankings | Age bands: 21 and under, 23 and under, 30 and over | 21 and under, 22 to 27, 28 and over |
-| Player | "Anyone can check this number" section | One line under the breakdown |
+| Player | "How his rating adds up" section | One line under the breakdown |
 | Player | Matches: Last 10 or Season | First 6, or all |
 | Player | "Linked with" club chips in If he moved | Linked clubs are a group in the dropdown |
 | Player | Share uses the phone's share sheet, with copy as fallback | Copy link only |

@@ -13,7 +13,7 @@ python3 -m http.server 8000   # then open http://localhost:8000/site/
 
 | Page | What it shows |
 |---|---|
-| `index.html` | This week: the matchday's headline mover, biggest risers and fallers, the top ten, clubs that moved |
+| `index.html` | This week: the matchday's headline mover, biggest risers and fallers among the 250 highest rated players |
 | `rankings.html` | Every player: filter by name, league, club, position and age; sort by rating, last match, season, age |
 | `player.html?id=` | The rating as an equation (club + selection + goals and assists + national team − absence), his season against his club's (3D behind the hero, 2D chart), **if he moved** (swap in any club's rating, choose how often he'd play), **market price** (simulated preview), matches, the parts explained, ranking neighbours |
 | `club.html?id=` | Club rating and ranks, **who carries the team** (each player's gap above or below the club), the club's season, results |
@@ -54,6 +54,7 @@ Still mock or local even with real ratings, and labelled as such:
 | `history` | `[{ date, rating, clubRating }]`, one per club match |
 | `matches` | `[{ date, opponent, home, goalsFor, goalsAgainst, listed, started, minutes, goals, assists, note?, change, rating, clubRating }]` |
 | `moments` | `[{ date, kind, text }]`, pinned on the chart |
+| `moves` | `[{ date, from, to }]`, club changes (`date` is the first matchday for the new club). The season chart steps up or down at that date and names both clubs |
 | `neighbours` | `[{ rank, id, name, club, rating }]` around him in the world ranking |
 | `rumours` | club ids he is linked with (prefills "if he moved") |
 | `price` | `[{ date, price }]`, market price per share; simulated until the market exists |
@@ -66,7 +67,7 @@ Still mock or local even with real ratings, and labelled as such:
 
 `getLeagues()`: `{ asOf, leagues: [{ id, name, country, rating, clubs: [{ id, name, rating, week, table, points, gd }] }] }`
 
-`getWeek()`: `{ asOf, matchday, risers, fallers, top, clubs, story: { playerId, title, text } }`
+`getWeek()`: `{ asOf, matchday, risers, fallers, story: { playerId, title, text } }`
 
 `search(query)`: `[{ kind: 'player' | 'club', id, name, detail, rating }]`
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Back } from '../components/Back';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
-import { Change, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
+import { Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
 import { getBook, getClubs, getPlayer, getPool, getQuote, marketOf } from '../lib/data';
 import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money } from '../lib/format';
 import { useMedia } from '../lib/prefs';
@@ -145,7 +145,7 @@ export function Player({ id }: { id: string }) {
     <div className="page">
       <Back />
       <div className="head">
-        <div><h1>{p.name}</h1><p className="sub">{p.position} at <a className="link" href={href.club(p.club.id)}>{p.club.name}</a>, {p.age}, {p.nation}</p></div>
+        <div><h1>{p.name}</h1><p className="sub">{p.position} at <a className="link" href={href.club(p.club.id)}><Crest name={p.club.name} url={p.club.crest} />{p.club.name}</a>, {p.age}, <Crest name={p.nation} url={p.nationCrest} />{p.nation}</p></div>
         <div className="actions">
           <button type="button" className="btn press" aria-pressed={watching} onClick={() => toast(toggleWatch(id) ? `Watching ${p.shortName}. Find him under Players you watch.` : `Stopped watching ${p.shortName}.`)}>{watching ? 'Watching' : 'Watch'}</button>
           <a className="btn press hide-phone" href={href.compare(id)}>Compare</a>
@@ -162,11 +162,11 @@ export function Player({ id }: { id: string }) {
             {p.active === false && <p className="small" style={{ marginTop: 8 }}><span className="tag" style={{ marginLeft: 0 }}>Inactive</span> No match in the last 365 days, so he has no rank and his shares earn no dividend.</p>}
             <p className="small muted" style={{ marginTop: 8 }}><Change v={p.change.season} fmt={signedInt} /> this season. {ordinal(p.rank.world)} of {int(p.rank.worldOf)} in the world, {ordinal(p.rank.position)} of {int(p.rank.positionOf)} {p.position.toLowerCase()}s, {ordinal(p.rank.club)} at his club.</p>
           </div>
-          <section className="section" aria-labelledby="wf-t"><h3 id="wf-t">Where it comes from</h3><Waterfall parts={p.parts} rating={p.rating} /></section>
+          <section className="section" aria-labelledby="wf-t"><h3 id="wf-t">How his rating adds up</h3><Waterfall parts={p.parts} rating={p.rating} /></section>
           <section className="section" aria-labelledby="season-t">
             <h3 id="season-t">His season against his club’s</h3>
             <div className="legend"><span><i style={{ background: 'var(--rating)' }} />{p.shortName}</span><span><i style={{ background: 'var(--rival)' }} />{p.club.name}</span></div>
-            <Chart dates={dates} height={desk ? 170 : 150} fmt={int} active={at} onActive={setAt} area={false} ticks={3}
+            <Chart dates={dates} height={desk ? 170 : 150} fmt={int} active={at} onActive={setAt} area={false} ticks={3} moves={p.moves ?? []}
               series={[{ name: p.shortName, values: p.history.map((h: any) => h.rating), color: 'var(--rating)' }, { name: p.club.name, values: p.history.map((h: any) => h.clubRating), color: 'var(--rival)' }]}
               label={`${p.name}'s rating from ${int(p.history[0].rating)} to ${int(p.rating)}, against ${p.club.name} from ${int(p.history[0].clubRating)} to ${int(p.club.rating)}.`} />
           </section>

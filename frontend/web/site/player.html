@@ -67,21 +67,11 @@
     </section>
 
     <div class="grid-2">
-      <section class="glass-panel transfer" aria-labelledby="transfer-title">
-        <h2 id="transfer-title">If he moved</h2>
-        <p class="section-lede">Swap his club's rating for another club's and choose how often he would play. Everything else in his rating stays as it is today.</p>
-        <div class="rumours" data-field="rumours"></div>
-        <div class="transfer-controls">
-          <label class="visually-hidden" for="transfer-club">Club</label>
-          <select id="transfer-club" data-field="transfer-club"></select>
-          <div class="seg" role="radiogroup" aria-label="How often he would play" data-field="transfer-role">
-            <button type="button" role="radio" aria-checked="true" data-role="same">As now</button>
-            <button type="button" role="radio" aria-checked="false" data-role="rotation">Rotation</button>
-            <button type="button" role="radio" aria-checked="false" data-role="bench">Bench</button>
-          </div>
-        </div>
-        <p class="transfer-sum" data-field="transfer-sum" aria-live="polite"></p>
-        <p class="preview-note">A projection, not a forecast: after a real move his rating takes the new club's rating at once, and his selection bonus follows over the next matches.</p>
+      <section class="how glass-panel" aria-labelledby="how-title">
+        <h2 id="how-title">How his rating adds up</h2>
+        <p>OpenElo comes only from match results and minutes played. No scouts, no votes, no transfer fees. The formula and its code are public. <a href="how.html">How it works</a></p>
+        <ul class="how-list" data-field="how"></ul>
+        <p class="formula" data-field="formula"></p>
       </section>
 
       <section class="glass-panel price" aria-labelledby="price-title">
@@ -105,11 +95,21 @@
     </section>
 
     <div class="pair">
-      <section class="how glass-panel" aria-labelledby="how-title">
-        <h2 id="how-title">Anyone can check this number</h2>
-        <p>OpenElo comes only from match results and minutes played. No scouts, no votes, no transfer fees. The formula and its code are public. <a href="how.html">How it works</a></p>
-        <ul class="how-list" data-field="how"></ul>
-        <p class="formula" data-field="formula"></p>
+      <section class="glass-panel transfer" aria-labelledby="transfer-title">
+        <h2 id="transfer-title">If he moved</h2>
+        <p class="section-lede">Swap his club's rating for another club's and choose how often he would play. Everything else in his rating stays as it is today.</p>
+        <div class="rumours" data-field="rumours"></div>
+        <div class="transfer-controls">
+          <label class="visually-hidden" for="transfer-club">Club</label>
+          <select id="transfer-club" data-field="transfer-club"></select>
+          <div class="seg" role="radiogroup" aria-label="How often he would play" data-field="transfer-role">
+            <button type="button" role="radio" aria-checked="true" data-role="same">As now</button>
+            <button type="button" role="radio" aria-checked="false" data-role="rotation">Rotation</button>
+            <button type="button" role="radio" aria-checked="false" data-role="bench">Bench</button>
+          </div>
+        </div>
+        <p class="transfer-sum" data-field="transfer-sum" aria-live="polite"></p>
+        <p class="preview-note">A projection, not a forecast: after a real move his rating takes the new club's rating at once, and his selection bonus follows over the next matches.</p>
       </section>
       <section class="neighbours glass-panel" aria-labelledby="neighbours-title">
         <h2 id="neighbours-title">Around him in the world rankings</h2>

@@ -8,8 +8,8 @@ export function About() {
         <p><strong>Rate the teams.</strong> After every match both teams’ ratings move by how surprising the result was: beating a stronger side earns more than beating a weaker one, and a bigger margin counts a little more. Clubs from different leagues meet in European competitions, which puts every league on one scale.</p>
         <p><strong>Start each player from his club.</strong> A player’s rating begins with his club’s current rating. Move to a stronger club and that part rises the moment he plays for it.</p>
         <p><strong>Add how often he plays.</strong> Over his last 50 matchday squads, compared with his club’s 16 most-used players: each share point is worth 4 rating points.</p>
-        <p><strong>Add goals and assists.</strong> 100 points per goal or assist per 90 minutes, over the same squads, with 5 scoreless matches added so a few lucky minutes can’t carry it.</p>
-        <p><strong>Add national-team selection.</strong> Being picked by a strong national team adds points; not being picked never takes any away.</p>
+        <p><strong>Add goals and assists.</strong> 100 points per goal or assist per 90 minutes, over the same squads, counted as if he had played 5 more matches without scoring.</p>
+        <p><strong>Add national-team selection.</strong> Being picked by a strong national team adds points. Not being picked changes nothing.</p>
         <p><strong>Subtract recent absence.</strong> Each match missed while at the club costs a little, up to a cap, and it comes back as he plays again.</p>
         <h2>Check it yourself</h2>
         <p>The formula, its constants and the code are public. Every published rating carries the version of the formula that produced it, and a version is never changed after it is published. OpenElo never uses scouts’ opinions, fan votes, transfer fees, market values, betting odds or trading on this site.</p>

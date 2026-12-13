@@ -176,8 +176,10 @@ export function notFound(what) {
 }
 
 /* A line chart over dates. series: [{ label, cls, values, color }]; band: [i, j] shades between two series.
-   read(i) returns the readout HTML for a pointed date. Redraws on resize. */
-export function lineChart(svg, readout, { dates, series, band, moments = [], format = number.format, read, idle, pad: padIn }) {
+   read(i) returns the readout HTML for a pointed date. moves: [{ date, from, to }] are club changes; the lines
+   rise or fall in one vertical step at the date (still one unbroken line) and both clubs are named above it.
+   Redraws on resize. */
+export function lineChart(svg, readout, { dates, series, band, moments = [], moves = [], format = number.format, read, idle, pad: padIn }) {
   const all = series.flatMap((s) => s.values.filter((v) => v != null));
   const span = Math.max(...all) - Math.min(...all) || 1;
   const lo = Math.min(...all) - span * 0.08;
@@ -186,10 +188,14 @@ export function lineChart(svg, readout, { dates, series, band, moments = [], for
   function draw() {
     const width = svg.clientWidth;
     const height = svg.clientHeight;
-    const pad = { l: 46, r: 12, t: moments.length ? 26 : 12, b: 26, ...padIn };
+    const pad = { l: 46, r: 12, t: moments.length || moves.length ? 26 : 12, b: 26, ...padIn };
     const x = (i) => pad.l + (i / Math.max(1, dates.length - 1)) * (width - pad.l - pad.r);
     const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (height - pad.t - pad.b);
     const path = (values) => values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    const moved = moves.map((m) => [dates.indexOf(m.date), m]).filter(([i]) => i > 0);
+    const stepAt = new Set(moved.map(([i]) => i));
+    // the same line, with a vertical step at each club change instead of a slanted segment
+    const stepped = (values) => values.map((v, i) => `${stepAt.has(i) ? `L${x(i).toFixed(1)},${y(values[i - 1]).toFixed(1)}` : ''}${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
     const ticks = niceTicks(lo, hi, 4);
     const months = dates.map((d, i) => [i, asDate(d)]).filter(([, d], k, list) => k === 0 || d.getUTCMonth() !== list[k - 1][1].getUTCMonth());
     let bandPath = '';
@@ -204,7 +210,9 @@ export function lineChart(svg, readout, { dates, series, band, moments = [], for
       <g class="grid">${ticks.map((v) => `<line x1="${pad.l}" x2="${width - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 8}" y="${y(v) + 4}" text-anchor="end">${format(v)}</text>`).join('')}</g>
       <g class="axis">${months.map(([i, d]) => `<text x="${x(i)}" y="${height - 6}" text-anchor="${i === 0 ? 'start' : 'middle'}">${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}</text>`).join('')}</g>
       ${band ? `<path class="band" d="${bandPath}"/>` : ''}
-      ${series.map((s) => `<path class="line ${s.cls}" d="${path(s.values)}"/>`).join('')}
+      ${moved.map(([i, m]) => `<g class="move"><line x1="${x(i)}" x2="${x(i)}" y1="${pad.t - 6}" y2="${height - pad.b}"/>
+        <text x="${x(i) - 8}" y="${pad.t - 10}" text-anchor="end">${escape(m.from)}</text><text x="${x(i) + 8}" y="${pad.t - 10}" text-anchor="start">${escape(m.to)}</text></g>`).join('')}
+      ${series.map((s) => `<path class="line ${s.cls}" d="${stepped(s.values)}"/>`).join('')}
       ${pinned.map(([i, m]) => `<g class="moment"><line x1="${x(i)}" x2="${x(i)}" y1="${pad.t - 6}" y2="${height - pad.b}"/>
         <circle cx="${x(i)}" cy="${y(series[0].values[i])}" r="4.5"/>
         <text x="${x(i) + (i > dates.length * 0.7 ? -8 : 8)}" y="${pad.t - 10}" text-anchor="${i > dates.length * 0.7 ? 'end' : 'start'}">${escape(m.text)}</text></g>`).join('')}
@@ -239,9 +247,18 @@ function niceTicks(lo, hi, count) {
   return ticks;
 }
 
+/* A crest for a club, league or national team. Uses data's `crest` image when there is one, otherwise a tinted monogram,
+   so every name has the same shape in the layout. Decorative: the name is always written next to it. */
+export function crest(name, url) {
+  if (url) return `<img class="crest" src="${escape(url)}" alt="" width="20" height="20" loading="lazy">`;
+  const words = String(name || '?').replace(/^(FC|CD|SD|UD|CF|SC|Real|Atlético|Deportivo|Racing)\s+/i, '').split(/\s+/).filter(Boolean);
+  const mono = words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2);
+  return `<span class="crest crest-mono" aria-hidden="true">${escape(mono.toUpperCase())}</span>`;
+}
+
 export function moverRow(r, { showClub = true } = {}) {
   return `<li class="mover"><a href="${playerUrl(r.id)}">${escape(r.name)}</a>
-    <small>${showClub ? `${escape(r.club)}. ` : ''}${escape(r.note || '')}</small>
+    <small>${showClub ? `${crest(r.club, r.clubCrest)}${escape(r.club)}. ` : ''}${escape(r.note || '')}</small>
     <span class="e">${number.format(r.rating)}</span><span class="c ${direction(r.change)}">${signed(r.change)}</span></li>`;
 }
 

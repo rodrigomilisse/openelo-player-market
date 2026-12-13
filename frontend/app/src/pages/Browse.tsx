@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chart } from '../components/Chart';
-import { Change, Segmented, Sheet } from '../components/ui';
+import { Change, Crest, Segmented, Sheet } from '../components/ui';
 import { Back } from '../components/Back';
 import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, supportsInactive } from '../lib/data';
 import { credits, day, int, MINUS, ordinal, signedInt } from '../lib/format';
@@ -10,37 +10,33 @@ import { useWallet } from '../lib/store';
 
 const go = (h: string) => (e: { target: EventTarget }) => { if (!(e.target as Element).closest('a')) navigate(h); };
 
-/* ---------------- This week: who rose and who fell, players by default, clubs on request ---------------- */
-function MoverList({ title, list, kind }: { title: string; list: any[]; kind: 'players' | 'clubs' }) {
+/* ---------------- This week: who rose and who fell among the 250 highest rated players ---------------- */
+function MoverList({ title, list }: { title: string; list: any[] }) {
   return (
     <section className="section" aria-label={title}>
       <h2>{title}</h2>
+      <p className="small muted">Among the 250 highest rated players.</p>
       {list.length === 0 ? <p className="empty">Nobody this matchday.</p> : (
       <ul className="rows">{list.map((x) => (
-        <li key={x.id}><a className="row" href={kind === 'players' ? href.player(x.id) : href.club(x.id)} style={{ gridTemplateColumns: 'minmax(0,1fr) auto 56px' }}>
-          <span>{x.name}<span className="tiny faint" style={{ display: 'block' }}>{x.club ? `${x.club}. ` : ''}{x.note}</span></span>
+        <li key={x.id}><a className="row" href={href.player(x.id)} style={{ gridTemplateColumns: 'minmax(0,1fr) auto 56px' }}>
+          <span>{x.name}<span className="tiny faint" style={{ display: 'block' }}>{x.club ? <><Crest name={x.club} url={x.clubCrest} />{x.club}. </> : null}{x.note}</span></span>
           <span className="rating small">{int(x.rating)}</span><span className="num"><Change v={x.change} fmt={signedInt} /></span>
         </a></li>))}</ul>)}
     </section>
   );
 }
+
 export function Week() {
   const w = useMemo(() => getWeek(), []);
-  const [kind, setKind] = useState<'players' | 'clubs'>('players');
-  const risers = kind === 'players' ? w.risers : w.clubs.filter((c: any) => c.change > 0).sort((a: any, b: any) => b.change - a.change);
-  const fallers = kind === 'players' ? w.fallers : w.clubs.filter((c: any) => c.change < 0).sort((a: any, b: any) => a.change - b.change);
   return (
     <div className="page">
       <div className="head">
         <div><h1>This week</h1><p className="sub">Matchday {w.matchday}. Ratings as of {day(w.asOf)}.</p></div>
-        <div className="actions"><label className="sr" htmlFor="wk-kind">Show</label>
-          <select id="wk-kind" value={kind} onChange={(e) => setKind(e.target.value as 'players' | 'clubs')}><option value="players">Players</option><option value="clubs">Clubs</option></select></div>
       </div>
       <div className="cols">
-        <MoverList title="Biggest risers" list={risers} kind={kind} />
-        <MoverList title="Biggest fallers" list={fallers} kind={kind} />
+        <MoverList title="Biggest risers" list={w.risers} />
+        <MoverList title="Biggest fallers" list={w.fallers} />
       </div>
-      <p className="small muted">The highest rated are in <a className="link" href={href.rankings}>Rankings</a>.</p>
     </div>
   );
 }
@@ -145,7 +141,7 @@ export function Club({ id }: { id: string }) {
   return (
     <div className="page">
       <Back />
-      <div className="head"><div><h1>{c.name}</h1><p className="sub">{c.league.name}. {ordinal(c.rank.table)} in the table with {c.rank.points} points.</p></div></div>
+      <div className="head"><div><h1><Crest name={c.name} url={c.crest} />{c.name}</h1><p className="sub"><Crest name={c.league.name} url={c.league.crest} />{c.league.name}. {ordinal(c.rank.table)} in the table with {c.rank.points} points.</p></div></div>
       <div className="halves">
         <p className="bridge">A club’s rating is where every one of its players starts</p>
         <section className="half player" aria-labelledby="cr">

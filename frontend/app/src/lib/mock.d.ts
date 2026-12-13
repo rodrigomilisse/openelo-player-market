@@ -10,6 +10,7 @@ export function search(query: string, limit?: number): any[];
 export function market(): any;
 export function book(id: string): any;
 export function quote(id: string, side: 'buy' | 'sell', amount: number): any;
-export function pool(extraWeight?: number): any;
-export function projection(positions: Record<string, { shares: number }>): any;
+export interface PayoutParams { balance?: number; drain?: number; shift?: number }
+export function pool(extraWeight?: number, o?: PayoutParams): any;
+export function projection(positions: Record<string, { shares: number }>, o?: PayoutParams): any;
 export const FEES: { taker: number; mint: number };

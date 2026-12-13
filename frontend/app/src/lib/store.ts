@@ -1,7 +1,7 @@
 // The play-money account, kept in this browser. Ported from the stadium site's api.js so both behave alike,
 // with amounts held as whole hundredths of a credit (integers) instead of floats.
 import { useSyncExternalStore } from 'react';
-import { FEES, getBook, getProjection } from './data';
+import { FEES, getBook } from './data';
 import { toCents } from './format';
 
 export interface Position { shares: number; costCents: number; dividendsCents: number; opened: number }
@@ -37,19 +37,6 @@ export function recordTrade(id: string, name: string, side: 'buy' | 'sell', shar
 }
 export function toggleWatch(id: string) { const w = structuredClone(state); w.watch = w.watch.includes(id) ? w.watch.filter((x) => x !== id) : [...w.watch, id]; save(w); return w.watch.includes(id); }
 export function reset() { save(fresh()); }
-
-/* Preview only: pay the next daily dividend now, as if the day had ended. */
-export function simulatePayout() {
-  const pr = getProjection(Object.fromEntries(Object.entries(state.positions).map(([k, v]) => [k, { shares: v.shares }])));
-  const total = toCents(pr.next);
-  if (!total) return 0;
-  const w = structuredClone(state);
-  w.cents += total; w.dividendsCents += total;
-  for (const r of pr.rows) { const p = w.positions[r.id]; if (p) p.dividendsCents += toCents(r.next); }
-  w.history.unshift({ at: Date.now(), kind: 'dividend', cents: total, rows: pr.rows.map((r: any) => ({ id: r.id, name: r.name, cents: toCents(r.next) })) });
-  save(w);
-  return total;
-}
 
 /* Limit orders: kept here, filled when the book reaches the price. */
 export function placeOrder(o: Omit<Order, 'id' | 'at'>) { const w = structuredClone(state); w.orders = [...w.orders, { ...o, id: `o${Date.now().toString(36)}`, at: Date.now() }]; save(w); return checkOrders(); }
