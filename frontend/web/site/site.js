@@ -77,7 +77,6 @@ export function shell() {
     <a class="logo" href="index.html">OpenElo</a>
     <nav aria-label="Main">${NAV.map(([href, label]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<button type="button" class="nav-more" data-more aria-expanded="false" aria-haspopup="true" aria-controls="more-menu">More</button></nav>
     <div class="header-end">
-      <button class="theme-toggle" type="button" data-theme-toggle></button>
       <div class="search" role="search">
         <label class="visually-hidden" for="site-search">Find a player or club</label>
         <input id="site-search" type="search" placeholder="Find a player or club" autocomplete="off">
@@ -92,7 +91,6 @@ export function shell() {
     : '<strong>Beta.</strong> <span>Real ratings from real results, still provisional while the formula is tested. Market prices are simulated.</span>';
   header.after(note);
   wireSearch(header);
-  wireTheme(header);
   buildTabs(here, file);
   wireMobile(header, note);
   const footer = document.querySelector('[data-shell="footer"]');
@@ -111,8 +109,14 @@ export function shell() {
     </section>
     <footer class="site-footer"><p>OpenElo rates players from public match results and minutes played. Ratings are not a valuation, a transfer fee or an offer of anything.</p>
       <nav class="footer-links" aria-label="About OpenElo"><a href="about.html">About</a><a href="how.html">How it works</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></nav></footer>`;
-  // The waitlist posts to CONFIG.waitlistUrl when it is set; without it the form only confirms locally.
-  footer.querySelector('form').addEventListener('submit', async (event) => {
+  // The waitlist exists only when CONFIG.waitlistUrl can store the address: a form that says "you're on the list" and keeps nothing is worse than none.
+  if (!CONFIG.waitlistUrl) {
+    footer.querySelector('#waitlist')?.remove();
+    header.querySelector('.header-cta')?.remove();
+    document.querySelector('[data-sheet-waitlist]')?.closest('.more-actions')?.remove();
+    document.querySelectorAll('[data-waitlist-only]').forEach((el) => el.remove());
+  }
+  footer.querySelector('form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget, status = footer.querySelector('.waitlist-status');
     const entry = { email: form.email.value, country: form.country.value, page: location.pathname };
@@ -130,7 +134,10 @@ export function shell() {
     status.textContent = `You're on the list. We'll email ${entry.email} when the market opens in ${entry.country}.`;
     form.reset();
   });
-  const contact = () => { if (CONFIG.contactEmail) document.querySelectorAll('a[href^="mailto:hello@openelo.example"]').forEach((a) => { a.href = `mailto:${CONFIG.contactEmail}`; a.textContent = CONFIG.contactEmail; }); };
+  const contact = () => {
+    if (CONFIG.contactEmail) document.querySelectorAll('a[href^="mailto:hello@openelo.example"]').forEach((a) => { a.href = `mailto:${CONFIG.contactEmail}`; a.textContent = CONFIG.contactEmail; });
+    else document.querySelectorAll('[data-field="contact"]').forEach((p) => { p.textContent = 'Contact details will be published when the site launches.'; });   // never show the placeholder address
+  };
   contact();
   window.addEventListener('openelo:navigate', contact);
   loadAnalytics();
@@ -149,25 +156,8 @@ function loadAnalytics() {
 }
 export function track(event, props) { if (analyticsOn) window.plausible(event, { props }); }
 
-/* Light or dark: the system's choice until the reader picks one; the scene listens for 'themechange'. */
-const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
-const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>';
-export const theme = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
-function wireTheme(header) {
-  const btn = header.querySelector('[data-theme-toggle]');
-  const show = () => { const light = theme() === 'light'; btn.innerHTML = light ? MOON : SUN; btn.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode'); };
-  const set = (t, save) => {
-    document.documentElement.dataset.theme = t;
-    if (save) { try { localStorage.setItem('openelo-theme', t); } catch { /* storage blocked */ } }
-    show(); window.dispatchEvent(new CustomEvent('themechange', { detail: t }));
-  };
-  btn.addEventListener('click', () => set(theme() === 'light' ? 'dark' : 'light', true));
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
-    let saved = null; try { saved = localStorage.getItem('openelo-theme'); } catch { /* */ }
-    if (!saved) set(e.matches ? 'light' : 'dark', false);
-  });
-  show();
-}
+/* The site is dark only: the pages set data-theme="dark" before anything paints. */
+export const theme = () => 'dark';
 
 /* Liquid glass catches the light where the pointer is. */
 function wireLight() {
@@ -205,9 +195,9 @@ export function notFound(what) {
   document.querySelector('main').innerHTML = `<section class="page-head"><h1>Not found</h1><p class="lede">No ${what} has this address. Check the link, or find them in the <a href="rankings.html">rankings</a>.</p></section>`;
 }
 
-/* A line chart over dates. series: [{ label, cls, values, color }]; band: [i, j] shades between two series.
+/* A line chart over dates. breaks: indices where a line starts afresh (a different club, not a jump). series: [{ label, cls, values, color }]; band: [i, j] shades between two series.
    read(i) returns the readout HTML for a pointed date. Redraws on resize. */
-export function lineChart(svg, readout, { dates, series, band, moments = [], format = number.format, read, idle, pad: padIn }) {
+export function lineChart(svg, readout, { dates, series, band, moments = [], breaks = [], format = number.format, read, idle, pad: padIn }) {
   const all = series.flatMap((s) => s.values.filter((v) => v != null));
   const span = Math.max(...all) - Math.min(...all) || 1;
   const lo = Math.min(...all) - span * 0.08;
@@ -219,20 +209,20 @@ export function lineChart(svg, readout, { dates, series, band, moments = [], for
     const pad = { l: 46, r: 12, t: moments.length ? 26 : 12, b: 26, ...padIn };
     const x = (i) => pad.l + (i / Math.max(1, dates.length - 1)) * (width - pad.l - pad.r);
     const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (height - pad.t - pad.b);
-    const path = (values) => values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    const path = (values, gaps = breaks) => values.map((v, i) => `${i && !gaps.includes(i) ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
     const ticks = niceTicks(lo, hi, 4);
-    const months = dates.map((d, i) => [i, asDate(d)]).filter(([, d], k, list) => k === 0 || d.getUTCMonth() !== list[k - 1][1].getUTCMonth());
+    const labels = axisLabels(dates, x, width);
     let bandPath = '';
     if (band) {
       const [a, b] = band.map((k) => series[k].values);
-      bandPath = `${path(a)}${b.map((_, i) => `L${x(b.length - 1 - i).toFixed(1)},${y(b[b.length - 1 - i]).toFixed(1)}`).join('')}Z`;
+      bandPath = `${path(a, [])}${b.map((_, i) => `L${x(b.length - 1 - i).toFixed(1)},${y(b[b.length - 1 - i]).toFixed(1)}`).join('')}Z`;
     }
     const pinned = moments.map((m) => [dates.indexOf(m.date), m]).filter(([i]) => i >= 0);
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.innerHTML = `
       <defs><linearGradient id="bandFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD66B" stop-opacity="0.22"/><stop offset="1" stop-color="#FFD66B" stop-opacity="0.04"/></linearGradient></defs>
       <g class="grid">${ticks.map((v) => `<line x1="${pad.l}" x2="${width - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 8}" y="${y(v) + 4}" text-anchor="end">${format(v)}</text>`).join('')}</g>
-      <g class="axis">${months.map(([i, d]) => `<text x="${x(i)}" y="${height - 6}" text-anchor="${i === 0 ? 'start' : 'middle'}">${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })}</text>`).join('')}</g>
+      <g class="axis">${labels.map(([i, text]) => `<text x="${x(i)}" y="${height - 6}" text-anchor="${i === 0 ? 'start' : 'middle'}">${text}</text>`).join('')}</g>
       ${band ? `<path class="band" d="${bandPath}"/>` : ''}
       ${series.map((s) => `<path class="line ${s.cls}" d="${path(s.values)}"/>`).join('')}
       ${pinned.map(([i, m]) => `<g class="moment"><line x1="${x(i)}" x2="${x(i)}" y1="${pad.t - 6}" y2="${height - pad.b}"/>
@@ -258,6 +248,28 @@ export function lineChart(svg, readout, { dates, series, band, moments = [], for
   }
   draw();
   new ResizeObserver(draw).observe(svg);
+}
+
+/* Axis labels that never touch: the calendar step follows the span (every month under 8 months, every quarter under
+   2.5 years, otherwise each year), and a label is skipped when it would sit within 46px of the one before. [[index, text]] */
+function axisLabels(dates, x, width) {
+  const months = (d) => d.getUTCFullYear() * 12 + d.getUTCMonth();
+  const first = asDate(dates[0]), span = months(asDate(dates[dates.length - 1])) - months(first);
+  const step = span <= 8 ? 1 : span <= 30 ? 3 : 12;
+  const seen = new Set(), out = [];
+  dates.forEach((iso, i) => {
+    const d = asDate(iso), key = months(d);
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (i !== 0 && d.getUTCMonth() % step !== 0) return;
+    const month = d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+    out.push([i, step === 12 ? String(d.getUTCFullYear()) : d.getUTCMonth() === 0 || i === 0 ? `${month} ${d.getUTCFullYear()}` : month]);
+  });
+  const kept = [];
+  for (const label of out) {
+    if (!kept.length || x(label[0]) - x(kept[kept.length - 1][0]) >= (width < 520 ? 56 : 46) + (label[1].length > 4 ? 22 : 0)) kept.push(label);
+  }
+  return kept;
 }
 
 function niceTicks(lo, hi, count) {
@@ -299,7 +311,7 @@ function buildTabs(here, file) {
   document.body.insertAdjacentHTML('beforeend', `
     <div class="more-sheet liquid" id="more-menu" data-more-sheet hidden>
       <ul>${MORE_LINKS.map(([href, label]) => `<li><a href="${href}"${href === file ? ' aria-current="page"' : ''}>${label}</a></li>`).join('')}</ul>
-      <div class="more-actions"><button type="button" class="button" data-sheet-theme></button><a class="button button-gold" href="#waitlist" data-sheet-waitlist>Join the waitlist</a></div>
+      <div class="more-actions"><a class="button button-gold" href="#waitlist" data-sheet-waitlist>Join the waitlist</a></div>
     </div>
     <nav class="tabbar liquid" data-mobile-only aria-label="Pages">
       <div>${TABS.map(([href, label, icon]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ''}>${ICON[icon]}<span>${label}</span></a>`).join('')}<button type="button" data-more aria-expanded="false" aria-haspopup="true" aria-controls="more-menu">${ICON.more}<span>More</span></button></div>
@@ -327,12 +339,8 @@ function wireMobile(header, note) {
   }, { passive: true });
 
   const sheet = document.querySelector('[data-more-sheet]'), moreBtns = [...document.querySelectorAll('[data-more]')];
-  const themeBtn = sheet.querySelector('[data-sheet-theme]');
-  const label = () => { themeBtn.textContent = theme() === 'light' ? 'Dark mode' : 'Light mode'; };
-  const setSheet = (open) => { sheet.hidden = !open; moreBtns.forEach((b) => b.setAttribute('aria-expanded', String(open))); if (open) label(); };
+  const setSheet = (open) => { sheet.hidden = !open; moreBtns.forEach((b) => b.setAttribute('aria-expanded', String(open))); };
   moreBtns.forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setSheet(sheet.hidden); }));
-  // a click that does not bubble: the outside-tap handler below must not read it as a tap elsewhere
-  themeBtn.addEventListener('click', () => { header.querySelector('[data-theme-toggle]').dispatchEvent(new MouseEvent('click')); label(); });
   sheet.addEventListener('click', (e) => { if (e.target.closest('a')) setSheet(false); });
   document.addEventListener('click', (e) => { if (!sheet.hidden && !sheet.contains(e.target)) setSheet(false); });
   window.addEventListener('openelo:navigate', () => { setSheet(false); header.classList.remove('is-hidden', 'search-open'); });

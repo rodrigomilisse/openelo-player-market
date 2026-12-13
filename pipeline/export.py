@@ -15,11 +15,13 @@ serves them as they are.
 """
 import argparse
 import json
+import math
 import re
 import sys
 import unicodedata
 import warnings
 from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -63,17 +65,88 @@ def iso(day: int) -> str:
     return (store_pg.EPOCH + pd.Timedelta(days=int(day))).date().isoformat()
 
 
+ACTIVE_DAYS = 14   # a "week" change needs a rated match in this many days before the as-of date
+GAP_DAYS = 30      # a jump after a longer hole in a player's rating history is a catch-up, not a change (known exporter gap:
+                   # the series is evaluated on the match days of the club he played for most, so a transfer leaves a hole)
+
+
+def recompute_week(docs: dict) -> int:
+    """Re-derive the weekly change from the documents themselves, for an export made before the activity rule.
+
+    Sets `week` to 0 for players with no rated match in the last ACTIVE_DAYS, then rebuilds the risers, fallers and story
+    of week.json from the players that did play. Returns how many players changed."""
+    rankings, week = docs["rankings.json"], docs["week.json"]
+    limit = pd.Timestamp(rankings["asOf"]) - pd.Timedelta(days=ACTIVE_DAYS)
+    changed = 0
+    for p in rankings["players"]:
+        doc = docs[f"players/{p['id']}.json"]
+        matches, history = doc["matches"], doc["history"]   # real matches only: history always ends with the as-of point
+        inactive = not matches or pd.Timestamp(max(m["date"] for m in matches)) < limit
+        gap = len(history) >= 2 and (pd.Timestamp(history[-1]["date"]) - pd.Timestamp(history[-2]["date"])).days > GAP_DAYS
+        if gap and matches:   # the last jump is a whole missing stretch, not one match: do not present it as a change
+            matches[-1]["change"] = 0
+            doc["change"]["lastMatch"] = 0
+        if (inactive or gap) and p["week"] != 0:
+            p["week"] = 0
+            changed += 1
+    row = lambda p: {"id": p["id"], "name": p["name"], "club": p["club"], "clubId": p["clubId"], "rating": p["rating"], "change": p["week"]}  # noqa: E731
+    movers = sorted(rankings["players"], key=lambda p: -p["week"])
+    week["risers"], week["fallers"] = [row(p) for p in movers[:5]], [row(p) for p in movers[::-1][:5]]
+    star = movers[0] if movers else None
+    if star and star["week"] > 0:
+        week["story"] = {"playerId": star["id"], "title": f"{star['name']} climbs {star['week']} this week",
+                         "text": f"He is now rated {star['rating']}, #{star['rank']} of {len(rankings['players'])}."}
+    return changed
+
+
+DOCS: dict | None = None   # --db: documents are collected here (keyed by their file path) instead of written to disk
+
+
+def clean(o):
+    """NaN and infinity are not JSON (Postgres and browsers reject them): a missing number becomes null."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [clean(v) for v in o]
+    return o
+
+
 def write(path: Path, data) -> None:
+    data = clean(data)
+    if DOCS is not None:
+        DOCS[path.as_posix()] = data
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+
+
+def publish(docs: dict) -> None:
+    """Replace the published documents in Postgres in one transaction (read by the rating read API)."""
+    with db.connect() as conn:
+        conn.execute("""CREATE TABLE IF NOT EXISTS published_docs (
+                            path text PRIMARY KEY, body jsonb NOT NULL, published_at timestamptz NOT NULL DEFAULT now())""")
+        conn.execute("TRUNCATE published_docs")
+        with conn.cursor() as cur, cur.copy("COPY published_docs (path, body) FROM STDIN") as c:
+            for path, body in docs.items():
+                c.write_row((path, json.dumps(body, ensure_ascii=False, separators=(",", ":"))))
+        conn.commit()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--out", required=True, help="directory for the JSON files (the site's data/ folder)")
+    parser.add_argument("--out", help="directory for the JSON files (the site's data/ folder)")
+    parser.add_argument("--db", action="store_true", help="publish the documents into Postgres (table published_docs) instead of files")
+    parser.add_argument("--series", help="pickle written by research/adhoc/candidate_series.py: the player-rating candidate's series, used instead of rating here with rate.py's formula")
+    parser.add_argument("--people", help="research store (openelo_research.sqlite3): fills age and nation in finalize.py")
     parser.add_argument("--site-url", help="e.g. https://openelo.com: also write sitemap.xml next to the data folder")
     args = parser.parse_args()
-    out = Path(args.out)
+    if bool(args.out) == args.db:
+        parser.error("give exactly one of --out and --db")
+    global DOCS
+    DOCS = {} if args.db else None
+    out = Path(args.out) if args.out else Path()
 
     games = store_pg.club_games()
     if games.empty:
@@ -98,16 +171,30 @@ def main() -> None:
     player_id = {p: f"{slug(n)}-{p}" for p, n in player_name.items()}
     position = apps.groupby("player_id").position.agg(lambda s: s.mode().iat[0]).map(POSITIONS).to_dict()
 
-    # the club's league: where it played most in its latest season
+    # the club's league: where it played most in its latest season with a domestic league. UEFA cups are not leagues (a club
+    # from a country the site does not cover would otherwise be "Champions League"); a club with no domestic season is "Other".
+    cups = set(leagues.league_id[leagues.name.isin(["Champions League", "Europa League", "Conference League"])])
+    domestic = fixtures[~fixtures.league_id.isin(cups)]
+    sides = pd.concat([domestic[["home_team_id", "league_id", "season"]].rename(columns={"home_team_id": "team"}),
+                       domestic[["away_team_id", "league_id", "season"]].rename(columns={"away_team_id": "team"})], ignore_index=True)
+    newest = sides.groupby("team").season.transform("max")
+    league_of = sides[sides.season == newest].groupby("team").league_id.agg(lambda s: s.mode().iat[0]).to_dict()
     latest = fixtures[fixtures.season == fixtures.season.max()]
-    league_of = pd.concat([latest[["home_team_id", "league_id"]].rename(columns={"home_team_id": "team"}),
-                           latest[["away_team_id", "league_id"]].rename(columns={"away_team_id": "team"})]
-                          ).groupby("team").league_id.agg(lambda s: s.mode().iat[0]).to_dict()
     league_info = {r.league_id: {"id": f"{slug(r.name)}-{r.league_id}", "name": r.name, "country": r.country} for r in leagues.itertuples()}
 
     # club ratings after every match
-    context = v2.Context(TEAM)
-    tm = context.team_matches.merge(fixtures[["fixture_id", "home_team_id", "away_team_id", "home_goals", "away_goals"]],
+    if args.series:
+        import pickle
+        precomputed = pickle.loads(Path(args.series).read_bytes())
+        assert precomputed["as_of_day"] == as_of_day, "the series were computed on a different database"
+        PARTS.update(precomputed["parts"])
+        global FORMULA
+        FORMULA = "OpenElo beta 0.2"
+        team_matches = precomputed["team_matches"]
+    else:
+        precomputed, context = None, v2.Context(TEAM)
+        team_matches = context.team_matches
+    tm = team_matches.merge(fixtures[["fixture_id", "home_team_id", "away_team_id", "home_goals", "away_goals"]],
                                     left_on="game_id", right_on="fixture_id")
     tm["after"] = tm.rating + tm.swing
     tm = tm.sort_values(["team_id", "day", "game_id"])
@@ -134,8 +221,14 @@ def main() -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         series = {}
-        for pid in sorted(context.lineups.player_id.unique()):
+        for pid in (sorted(precomputed["series"]) if precomputed else sorted(int(p) for p in apps.player_id.unique())):
             pid = int(pid)
+            if precomputed:
+                s = precomputed["series"][pid]
+                s = s[s.team_id.isin(club_hist)]   # as on the live site: a player whose later clubs are not covered stays at his last covered club
+                if len(s):
+                    series[pid] = s
+                continue
             mine = apps[apps.player_id == pid]
             if mine.empty:
                 continue
@@ -151,7 +244,7 @@ def main() -> None:
         p = PARTS.get((pid, day))
         if p is None:
             return []
-        selection = p["raw"] - club_rating + p["bonus"]
+        club_rating, selection = p["raw"], p["bonus"]   # the club term as the formula sets it (the candidate keeps 70% of the club's distance from the mean)
         goals = sum(g for _, g, _ in p["window"])
         assists = sum(a for _, _, a in p["window"])
         return [
@@ -220,6 +313,12 @@ def main() -> None:
     clubs_ranked = sorted(club_now, key=lambda t: -club_now[t])
 
     def week_change(doc):
+        # A player with no rated match in the last ACTIVE_DAYS has nothing to compare: 0, not the gap to an old point.
+        # (history always ends with the as-of point, so activity is judged by the real matches)
+        if not doc["matches"] or pd.Timestamp(max(m["date"] for m in doc["matches"])) < pd.Timestamp(as_of) - pd.Timedelta(days=ACTIVE_DAYS):
+            return 0
+        if len(doc["history"]) >= 2 and (pd.Timestamp(doc["history"][-1]["date"]) - pd.Timestamp(doc["history"][-2]["date"])).days > GAP_DAYS:
+            return 0
         cutoff = as_of_day - 1 - 7
         before = [h for h in doc["history"] if pd.Timestamp(h["date"]) <= store_pg.EPOCH + pd.Timedelta(days=cutoff)]
         return doc["rating"] - (before[-1]["rating"] if before else doc["history"][0]["rating"])
@@ -295,12 +394,17 @@ def main() -> None:
                                "table": standings.index(t) + 1, "points": table[t]["points"], "gd": table[t]["gd"]} for t in members]})
     write(out / "leagues.json", {"asOf": as_of, "leagues": sorted(lgs, key=lambda x: -x["rating"])})
 
-    rounds = latest[latest.day <= as_of_day - 1]["round"].str.extract(r"(\d+)\s*$")[0].dropna().astype(int)
+    # rounds played: the lower quartile of games played by the clubs of each big-five league (clubs with European football have more)
+    big_five = {"Premier League", "LaLiga", "Serie A", "Bundesliga", "Ligue 1"}
+    played = [sorted(table[t]["played"] for t in clubs_ranked if league_of.get(t) == lid)
+              for lid in leagues[leagues.name.isin(big_five)].league_id]
+    played = [p[len(p) // 4] for p in played if len(p) >= 10]
+    matchday = int(sorted(played)[len(played) // 2]) if played else None
     movers = sorted(ranked, key=lambda d: -d["_week"])
     row = lambda d: {"id": d["id"], "name": d["name"], "club": d["club"]["name"], "clubId": d["club"]["id"], "rating": d["rating"], "change": d["_week"]}  # noqa: E731
     star = movers[0] if movers else None
     write(out / "week.json", {
-        "asOf": as_of, "matchday": int(rounds.max()) if len(rounds) else None,
+        "asOf": as_of, "matchday": matchday,
         "risers": [row(d) for d in movers[:5]], "fallers": [row(d) for d in movers[::-1][:5]],
         "top": [row(d) for d in ranked[:10]],
         "clubs": [{"id": team_id[t], "name": team_name.get(t), "note": club_ref(t)["league"]["name"], "rating": round(club_now[t]), "change": club_week(t)}
@@ -312,7 +416,10 @@ def main() -> None:
     })
     write(out / "search.json", [{"kind": "player", "id": d["id"], "name": d["name"], "detail": d["club"]["name"], "rating": d["rating"]} for d in ranked]
           + [{"kind": "club", "id": team_id[t], "name": team_name.get(t), "detail": club_ref(t)["league"]["name"], "rating": round(club_now[t])} for t in clubs_ranked])
-    write(out / "meta.json", {"asOf": as_of, "formula": FORMULA, "players": len(ranked), "clubs": len(clubs_ranked)})
+    write(out / "meta.json", {"source": "real", "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                              "asOf": as_of, "formula": FORMULA, "players": len(ranked), "clubs": len(clubs_ranked)})
+    if args.db:
+        publish(DOCS)
     if args.site_url:
         base = args.site_url.rstrip("/")
         urls = [f"{base}/{p}" for p in ("index.html", "rankings.html", "leagues.html", "compare.html", "how.html", "about.html")]
@@ -320,6 +427,11 @@ def main() -> None:
         (out.parent / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + "".join(f"  <url><loc>{u.replace('&', '&amp;')}</loc><lastmod>{as_of}</lastmod></url>\n" for u in urls) + "</urlset>\n")
     print(f"exported {len(ranked)} players, {len(clubs_ranked)} clubs, {len(lgs)} leagues as of {as_of} to {out}")
+    if args.out:   # consistent club numbers, honest goal text, active players only, a real week story (docs/plans/demo-fixes)
+        import finalize
+        print("finalized:", finalize.run(out, people=args.people))
+    else:
+        print("documents are in Postgres as exported: run finalize.py on an export directory first if you publish with --db.")
 
 
 if __name__ == "__main__":

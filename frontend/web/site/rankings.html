@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('openelo-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{document.documentElement.dataset.theme='dark'}</script>
+<script>document.documentElement.dataset.theme='dark'</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rankings | OpenElo</title>
 <meta name="description" content="Rank players, clubs or leagues by OpenElo, last match, season or price, and filter by league, club, position and age.">
@@ -95,11 +95,13 @@
   const hasPrices = players.some((p) => p.m);
   const clubs = Array.isArray(clubsRaw) ? clubsRaw : clubsRaw.clubs || [];
   const clubLeague = new Map(players.map((p) => [p.clubId, p.league]));
+  const hasAge = players.some((p) => p.age != null);   // ages are blank until the exporter has them: then the column and the filter go away
+  if (!hasAge) { form.age.hidden = true; document.querySelector('label[for="f-age"]')?.setAttribute('hidden', ''); }
 
   // what each lens can be ranked by; `set` picks the columns (the price set replaces age, position and season with price columns)
   const SORTS = {
     players: [
-      ['rating', 'OpenElo'], ['week', 'Last match'], ['season', 'Season'], ['age', 'Age'],
+      ['rating', 'OpenElo'], ['week', 'Last match'], ['season', 'Season'], ...(hasAge ? [['age', 'Age']] : []),
       ...(hasPrices ? [['price', 'Price'], ['rising', 'Price rising this week'], ['payout', 'Best payout for the price']] : []),
     ],
     clubs: [['rating', 'OpenElo'], ['week', 'Last match'], ['points', 'Points']],
@@ -168,7 +170,7 @@
       const priceSet = PRICE_SORTS.includes(sort);
       const head = priceSet
         ? `<tr><th class="num" scope="col">#</th><th scope="col">Player</th><th scope="col">Club</th>${th('OpenElo', 'rating')}${th('Price', 'price')}${th('This week', 'rising')}<th scope="col">Season</th>${th('Pays per share a day', 'payout')}</tr>`
-        : `<tr><th class="num" scope="col">#</th><th scope="col">Player</th><th scope="col">Club</th><th scope="col">Position</th>${th('Age', 'age')}${th('OpenElo', 'rating')}${th('Last match', 'week')}${th('Season', 'season')}</tr>`;
+        : `<tr><th class="num" scope="col">#</th><th scope="col">Player</th><th scope="col">Club</th><th scope="col">Position</th>${hasAge ? th('Age', 'age') : ''}${th('OpenElo', 'rating')}${th('Last match', 'week')}${th('Season', 'season')}</tr>`;
       const body = list.slice(0, shown).map((p) => {
         const who = `<td class="who"><a href="${playerUrl(p.id)}">${escape(p.name)}</a><small>${escape(p.nation || '')}</small><span class="m-sub">${escape(p.club)}${priceSet ? '' : `, ${p.position.toLowerCase()}${p.age ? `, ${p.age}` : ''}`}</span></td>`;
         if (priceSet) {
@@ -179,11 +181,11 @@
             <td class="spark">${m ? spark(m.spark) : ''}</td><td class="num pay">${m ? cr(m.payoutDay) : '–'}</td></tr>`;
         }
         return `<tr><td class="num muted rk">${p.rank}</td>${who}<td class="club"><a href="${clubUrl(p.clubId)}">${escape(p.club)}</a></td>
-          <td class="muted pos">${escape(p.position)}</td><td class="num age">${p.age ?? '–'}</td>
+          <td class="muted pos">${escape(p.position)}</td>${hasAge ? `<td class="num age">${p.age ?? '–'}</td>` : ''}
           <td class="num elo"><span class="e">${number.format(p.rating)}</span></td>
           <td class="num wk ${direction(p.week)}">${signed(p.week)}</td><td class="num ssn ${direction(p.season)}">${signed(p.season)}</td></tr>`;
       }).join('');
-      return { head, body, cols: 8, table: priceSet ? 'stack-rows stack-price' : 'stack-rows stack-rank' };
+      return { head, body, cols: hasAge ? 8 : 7, table: priceSet ? 'stack-rows stack-price' : 'stack-rows stack-rank' };
     },
     clubs(list) {
       const head = `<tr><th class="num" scope="col">#</th><th scope="col">Club</th><th scope="col">League</th>${th('OpenElo', 'rating')}${th('Last match', 'week')}${th('Points', 'points')}</tr>`;

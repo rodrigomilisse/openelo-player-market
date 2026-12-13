@@ -257,4 +257,5 @@ def candidate_context(context, day: int):
     weighted.team_matches = context.team_matches.copy()
     weighted.team_matches["importance"] = candidate_match_weights(context, day)
     weighted.by_team = {t: g.reset_index(drop=True) for t, g in weighted.team_matches.groupby("team_id")}
+    weighted.team_rows = {t: list(g.itertuples()) for t, g in weighted.by_team.items()}   # the fast series reads these rows, importance included
     return weighted

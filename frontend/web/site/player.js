@@ -27,7 +27,12 @@ function render(p) {
   field('trade-link').href = `trade.html?id=${p.id}`;
   field('formula').textContent = `Rated with ${p.formula}, as of ${longDate(p.asOf)}.`;
   renderEquation(p);
-  field('stage-rating').innerHTML = `<span class="gold">${number.format(p.rating)}</span>: ${escape(p.club.name)}'s ${number.format(p.club.rating)}, plus <strong>${signed(p.rating - p.club.rating)}</strong> he adds himself.`;
+  const counted = p.parts.length ? p.parts[0].value : p.club.rating;   // the club as the formula counts it (see the club part), not its raw rating
+  field('stage-rating').innerHTML = p.parts.length
+    ? `<span class="gold">${number.format(p.rating)}</span>: ${number.format(counted)} from ${escape(p.club.name)}'s ${number.format(p.club.rating)}, plus <strong>${signed(p.rating - counted)}</strong> he adds himself.`
+    : `<span class="gold">${number.format(p.rating)}</span>: ${escape(p.club.name)} is rated ${number.format(p.club.rating)}.`;
+  const note = field('identity');
+  if (p.active === false) note.insertAdjacentHTML('afterend', `<p class="mock-note" role="note"><strong>Not ranked.</strong> <span>${p.status === 'unreliable' ? 'His rating looks unreliable for now, so he is left out of the lists.' : `No match at a covered club since ${longDate(p.matches[p.matches.length - 1]?.date || p.asOf)}, so he is left out of the rankings.`}</span></p>`);
   renderRanks(p);
   renderSeason(p);
   renderTransfer(p);
@@ -114,7 +119,7 @@ function countUp(el, to, delay, duration, format) {
 }
 
 function renderRanks(p) {
-  const rows = [
+  const rows = p.active === false ? [[signed(p.change.season), '', 'this season']] : [
     [`#${number.format(p.rank.world)}`, `of ${number.format(p.rank.worldOf)}`, 'in the world'],
     [`#${p.rank.position}`, '', `of ${number.format(p.rank.positionOf)} ${p.position.toLowerCase()}s`],
     [`#${p.rank.club}`, '', `at ${p.club.name}`],
@@ -132,7 +137,14 @@ function matchTitle(m) { return `${m.goalsFor}–${m.goalsAgainst} ${m.home ? 'v
 function renderSeason(p) {
   const h = p.history;
   const last = h[h.length - 1];
-  field('season-summary').textContent = `${p.shortName}'s rating went from ${h[0].rating} to ${last.rating} this season; ${p.club.name}'s from ${h[0].clubRating} to ${last.clubRating}.`;
+  // A club's own rating moves a few points a match; a step of 80 or more between two matches is the player changing club.
+  const moves = h.map((d, i) => (i && Math.abs(d.clubRating - h[i - 1].clubRating) >= 80 ? i : -1)).filter((i) => i > 0);
+  const since = moves.length ? moves[moves.length - 1] : 0;
+  const club = (i) => (i >= since ? p.club.name : 'his earlier club');
+  const moments = [...p.moments, ...moves.slice(-3).map((i) => ({ date: h[i].date, text: i === since ? `Joined ${p.club.name}` : 'Changed club' }))];
+  field('season-summary').textContent = moves.length
+    ? `${p.shortName}'s rating went from ${h[0].rating} to ${last.rating}. Since he joined, ${p.club.name}'s has gone from ${h[since].clubRating} to ${last.clubRating}.`
+    : `${p.shortName}'s rating went from ${h[0].rating} to ${last.rating} this season; ${p.club.name}'s from ${h[0].clubRating} to ${last.clubRating}.`;
   lineChart(field('season-chart'), field('season-readout'), {
     dates: h.map((d) => d.date),
     series: [
@@ -140,13 +152,14 @@ function renderSeason(p) {
       { label: p.club.name, cls: 'line-club', values: h.map((d) => d.clubRating), color: '#A9BBD0' },
     ],
     band: [0, 1],
-    moments: p.moments,
-    idle: `Point at the chart to read any matchday. Today he adds <strong>${signed(last.rating - last.clubRating)}</strong> to ${escape(p.club.name)}'s ${number.format(last.clubRating)}.`,
+    moments,
+    breaks: moves,
+    idle: `Point at the chart to read any matchday. Today he is <strong>${signed(last.rating - last.clubRating)}</strong> from ${escape(p.club.name)}'s ${number.format(last.clubRating)}.`,
     read: (i) => {
       const d = h[i];
       const m = p.matches[i];
       return `<strong>${longDate(d.date)}</strong>, ${escape(matchTitle(m))}. ${escape(p.shortName)} <span class="gold">${number.format(d.rating)}</span> (${signed(m.change)}), `
-        + `${escape(p.club.name)} ${number.format(d.clubRating)}: he adds ${signed(d.rating - d.clubRating)}.`;
+        + `${escape(club(i))} ${number.format(d.clubRating)}: he is ${signed(d.rating - d.clubRating)} from it.`;
     },
   });
 }
@@ -173,13 +186,14 @@ async function renderTransfer(p) {
     const club = clubs.find((c) => c.id === select.value);
     const selection = selectionFor[role];
     const rest = parts.goals + parts.national + parts.absence;
-    const projected = club.rating + selection + rest;
+    const counted = club.base ?? club.rating;   // clubs.json "base": anchor + weight x (rating - anchor), what the equation's club part uses
+    const projected = counted + selection + rest;
     const change = projected - p.rating;
-    field('transfer-sum').innerHTML = `<span class="club">${number.format(club.rating)}</span><span class="op">${escape(club.name)}</span>`
+    field('transfer-sum').innerHTML = `<span class="club">${number.format(counted)}</span><span class="op">${escape(club.name)} counted</span>`
       + `<span>${signed(selection)}</span><span class="op">${role === 'same' ? 'as now' : role}</span>`
       + `<span>${signed(rest)}</span><span class="op">the rest</span><span class="op">=</span>`
       + `<span class="projected">${number.format(projected)}</span><span class="${direction(change)}">${signed(change)}</span>`
-      + `<small>${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change)} from today's ${number.format(p.rating)}, ${club.rating > p.club.rating ? 'a step up' : 'a step down'} from ${escape(p.club.name)} (${number.format(p.club.rating)}).</small>`;
+      + `<small>${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change)} from today's ${number.format(p.rating)}, ${counted > (p.club.base ?? p.club.rating) ? 'a step up' : 'a step down'} from ${escape(p.club.name)} (${number.format(club.rating)} against ${number.format(p.club.rating)}; a player counts 70% of that gap).</small>`;
     document.querySelectorAll('.rumour').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.club === select.value)));
   };
   select.addEventListener('change', update);

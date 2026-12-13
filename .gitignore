@@ -31,3 +31,8 @@ frontend/web/.fixture-data/
 # the site build guards are source, not build output (the generic build/ rule above would hide them)
 !frontend/web/build/
 !frontend/web/build/**
+
+# derived series and local data links (the folder rule above does not match a symlink, so name it without the slash)
+research/data/raw
+pipeline/*.pkl
+research/data/*.sqlite3

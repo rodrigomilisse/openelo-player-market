@@ -837,11 +837,12 @@ def series(player_id: int, variant: Variant, context: Context, snapshot_days: li
     return pd.DataFrame(series_rows(player_id, variant, context, snapshot_days), columns=SERIES_COLUMNS)
 
 
-def series_rows(player_id: int, variant: Variant, context: Context, snapshot_days: list[int]) -> list[tuple]:
-    """`series` as a list of (day, player_id, rating, team_id, team_rating) tuples."""
+def _timeline(player_id: int, variant: Variant, context: Context):
+    """(listed, events) for a player: what he did in each of his club's matches, and every match of his clubs while he
+    belonged to them (a match he missed counts), in order; None if he has no listings."""
     cols = context.listing_columns(player_id, variant.fill)
     if cols is None:
-        return []
+        return None
     game_ids, team_ids, all_minutes, all_goals, all_assists, starters, lengths, minutes_on, goals_for, goals_against, \
         team_gds, days_listed = cols
     listed = {}
@@ -866,7 +867,7 @@ def series_rows(player_id: int, variant: Variant, context: Context, snapshot_day
         lo, hi = np.searchsorted(days, first, side="left"), np.searchsorted(days, end, side="right")
         events.extend(context.team_rows[team][lo:hi])
     if not events:
-        return []
+        return None
     events.sort(key=lambda e: (e.day, e.game_id))      # stable, so a game seen twice keeps its first row
     seen, unique = set(), []
     for e in events:
@@ -874,13 +875,30 @@ def series_rows(player_id: int, variant: Variant, context: Context, snapshot_day
             seen.add(e.game_id)
             unique.append(e)
     events = unique
-    state = Player(variant)
+    return listed, events
+
+
+def series_rows(player_id: int, variant: Variant, context: Context, snapshot_days: list[int],
+                resume: dict | None = None, state_out: dict | None = None) -> list[tuple]:
+    """`series` as a list of (day, player_id, rating, team_id, team_rating) tuples.
+
+    `resume` ({"player": Player, "own_shares": deque, "day": d}, as left in `state_out` by an earlier call) continues
+    a player whose matches before day `d` were already replayed: only matches from `d` on are applied, and
+    `snapshot_days` must all be after `d`. `state_out` receives the same dict for the player's state after the
+    last snapshot."""
+    timeline = _timeline(player_id, variant, context)
+    if timeline is None:
+        return []
+    listed, events = timeline
+    if resume is not None:
+        state, own_shares = resume["player"], resume["own_shares"]
+        position = sum(1 for e in events if e.day < resume["day"])
+    else:
+        state, own_shares, position = Player(variant), deque(), 0
     state.call_ups = context.national_call_ups.get(int(player_id), [])
     state.keeper = int(player_id) in context.keepers
     state.player_id = int(player_id)
-    own_shares = deque()
     rows = []
-    position = 0
     for snapshot in snapshot_days:
         while position < len(events) and events[position].day < snapshot:
             row = events[position]
@@ -910,4 +928,15 @@ def series_rows(player_id: int, variant: Variant, context: Context, snapshot_day
         state._team_share = {snapshot: (sum(team_rows) / team_count) if team_count else 0.0}
         team_rating = float(context.team_level[state.team][before - 1]) if before else np.nan
         rows.append((snapshot, player_id, state.published(snapshot, context), state.team, team_rating))
+    if state_out is not None and rows:
+        state.call_ups = None      # the context holds them; they are set again on resume
+        state_out.update(player=state, own_shares=own_shares, day=snapshot_days[-1])
     return rows
+
+
+def snapshot_days_after(player_id: int, variant: Variant, context: Context, since: int, until: int) -> list[int]:
+    """The days after which his rating is kept: the day after each match of his clubs from `since` on (matches while he
+    belonged to them), and `until`. Depends only on his own timeline, so a run can stop at `since` and continue later."""
+    timeline = _timeline(player_id, variant, context)
+    days = {int(e.day) + 1 for e in timeline[1]} if timeline else set()
+    return sorted({d for d in days if since < d <= until} | {until})
