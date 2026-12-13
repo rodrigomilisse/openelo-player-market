@@ -16,7 +16,8 @@ public final class Views {
 	public record LeagueRef(String id, String name) {
 	}
 
-	public record ClubRef(String id, String name, long rating, LeagueRef league) {
+	// base: the club as the formula counts it for a player (1600 plus 70% of the gap to 1600), the number his page uses
+	public record ClubRef(String id, String name, long rating, long base, LeagueRef league) {
 	}
 
 	public record Part(String key, long value, String label, String explain) {

@@ -31,6 +31,8 @@
   .admin th, .admin td { text-align: left; padding: 9px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); vertical-align: top }
   .admin th { color: var(--muted); font-weight: 600; font-size: 12px }
   .admin td.num, .admin th.num { text-align: right; font-variant-numeric: tabular-nums }
+  .admin tr.detail td { padding: 4px 10px 14px 24px }
+  .admin .held { max-width: 420px }
   .admin .none { color: var(--muted) }
   .admin .scroll { overflow-x: auto }
   .admin [hidden] { display: none }
@@ -59,7 +61,7 @@
       <div class="tiles" data-field="tiles" hidden></div>
       <div class="scroll" data-field="list" hidden>
         <table>
-          <thead><tr><th>Email</th><th>Joined</th><th class="num">Credits</th><th class="num">Shares</th><th>Players held</th></tr></thead>
+          <thead><tr><th>Email</th><th>Joined</th><th class="num">Credits</th><th class="num">Shares</th><th></th></tr></thead>
           <tbody data-field="rows"></tbody>
         </table>
       </div>
@@ -79,17 +81,23 @@
   const say = (t) => { field('msg').textContent = t; };
   const joined = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   let data = null;
+  const opened = new Set();
 
   function draw() {
     const q = field('filter').value.trim().toLowerCase();
     const rows = data.rows.filter((r) => !q || (r.email || '').toLowerCase().includes(q) || r.holdings.some((h) => h.playerId.toLowerCase().includes(q)));
-    field('rows').innerHTML = rows.map((r) => `<tr>
+    field('rows').innerHTML = rows.map((r) => {
+      const open = opened.has(r.id);
+      const detail = open ? `<tr class="detail"><td colspan="5">${r.holdings.length
+        ? `<table class="held"><thead><tr><th>Player</th><th class="num">Shares</th></tr></thead><tbody>${r.holdings.map((h) => `<tr><td>${escape(h.playerId)}</td><td class="num">${number.format(h.shares)}</td></tr>`).join('')}</tbody></table>`
+        : '<span class="none">Holds no shares.</span>'}</td></tr>` : '';
+      return `<tr>
       <td>${r.email ? escape(r.email) : '<span class="none">no email (play account)</span>'}</td>
       <td>${joined(r.createdAt)}</td>
       <td class="num">${number.format(r.credits / 1000)}</td>
       <td class="num">${number.format(r.shares)}</td>
-      <td>${r.holdings.length ? r.holdings.slice(0, 6).map((h) => `${escape(h.playerId)} ${number.format(h.shares)}`).join(', ') + (r.holdings.length > 6 ? `, +${r.holdings.length - 6} more` : '') : '<span class="none">none</span>'}</td></tr>`).join('')
-      || '<tr><td colspan="5" class="none">No accounts match.</td></tr>';
+      <td class="num">${r.holdings.length ? `<button class="button" type="button" data-open="${escape(r.id)}" aria-expanded="${open}">${open ? 'Hide' : 'Players'}</button>` : ''}</td></tr>${detail}`;
+    }).join('') || '<tr><td colspan="5" class="none">No accounts match.</td></tr>';
   }
 
   async function load() {
@@ -111,6 +119,10 @@
   }
 
   field('form').addEventListener('submit', (e) => { e.preventDefault(); load(); });
+  field('rows').addEventListener('click', (e) => {
+    const id = e.target.closest('[data-open]')?.dataset.open;
+    if (id) { opened.has(id) ? opened.delete(id) : opened.add(id); draw(); }
+  });
   field('refresh').addEventListener('click', load);
   field('filter').addEventListener('input', () => data && draw());
   if (api === '') say('The market is not connected in this build, so there is nothing to show.');

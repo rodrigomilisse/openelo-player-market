@@ -8,8 +8,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -27,9 +25,8 @@ import com.openelo.rating.web.Views.*;
 @Service
 public class Pages {
 
-	static final int MOVERS_FROM_TOP = 2000;
+	static final int MOVERS_FROM_TOP = 2000, STORY_CAP = 100, STORY_RANK = 3000;
 
-	private static final Pattern ROUND_NUMBER = Pattern.compile("(\\d+)");
 
 	private final JdbcClient jdbc;
 
@@ -60,9 +57,18 @@ public class Pages {
 		Club club = c.clubsById().get(teamId);
 		if (club == null) {
 			return new ClubRef(Slugs.id(c.teamNames().getOrDefault(teamId, ""), teamId),
-					c.teamNames().getOrDefault(teamId, ""), 0, new LeagueRef(Catalog.OTHER.id(), Catalog.OTHER.name()));
+					c.teamNames().getOrDefault(teamId, ""), 0, 0, new LeagueRef(Catalog.OTHER.id(), Catalog.OTHER.name()));
 		}
-		return new ClubRef(club.id(), club.name(), round(club.rating()), leagueRef(club));
+		return new ClubRef(club.id(), club.name(), round(club.rating()), base(club.rating()), leagueRef(club));
+	}
+
+	// How much of a club's distance from 1600 a player counts. 1 for the published snapshot (the club part is the club's
+	// rating); set OPENELO_CLUB_WEIGHT=0.7 once a snapshot from the candidate formula is published.
+	static final double CLUB_ANCHOR = 1600,
+			CLUB_WEIGHT = Double.parseDouble(System.getenv().getOrDefault("OPENELO_CLUB_WEIGHT", "1"));
+
+	static long base(double rating) {
+		return round(CLUB_ANCHOR + CLUB_WEIGHT * (rating - CLUB_ANCHOR));
 	}
 
 	// The parts as published: whole points that add up to the rating (selection takes the rounding).
@@ -72,7 +78,7 @@ public class Pages {
 		String label = clubName == null || clubName.isBlank() ? "His club" : clubName;
 		return List.of(
 				new Part("club", club, label,
-						"His club's rating after its last match. Every player starts from his team: OpenElo rates teams from results, then adjusts for each player."),
+						"His club's rating after its last match" + (CLUB_WEIGHT < 1 ? ", counted at " + Math.round(CLUB_WEIGHT * 100) + "% of its distance from 1600" : "") + ". Every player starts from his team: OpenElo rates teams from results, then adjusts for each player."),
 				new Part("selection", selection,
 						selection >= 40 ? "Regular starter" : selection > -40 ? "In and out of the side" : "Mostly on the bench",
 						"How often he is picked and starts, against what " + label + "'s 16 most-used players get on average."),
@@ -278,9 +284,11 @@ public class Pages {
 		List<ClubMover> clubs = clubsMoved.stream().limit(5)
 				.map(k -> new ClubMover(k.id(), k.name(), k.league().name(), round(k.rating()), round(k.week()))).toList();
 		Story story = null;
-		if (!byWeek.isEmpty() && round(byWeek.get(0).week()) > 0) {
-			Player star = byWeek.get(0);
-			story = new Story(star.id(), star.name() + " climbs " + round(star.week()) + " this week",
+		// The home story is a believable climb: up, not more than +100, and a player in the top 3,000.
+		Player star = byWeek.stream().filter(x -> x.week() > 0.5 && round(x.week()) <= STORY_CAP && x.worldRank() <= STORY_RANK)
+				.findFirst().orElse(null);
+		if (star != null) {
+			story = new Story(star.id(), star.name() + " climbs +" + round(star.week()) + " this week",
 					"He is now rated " + round(star.rating()) + ", #" + star.worldRank() + " of " + c.activeCount() + ".");
 		} else if (!c.players().isEmpty()) {
 			Player first = c.players().get(0);
@@ -295,31 +303,37 @@ public class Pages {
 		return new Mover(p.id(), p.name(), club.name(), club.id(), round(p.rating()), round(p.week()));
 	}
 
-	// The latest round number played in the last week in the strongest league, if its rounds are numbered.
+	// Matches played so far this season, as most clubs have them: the lower quartile of games played in each
+	// league (a postponed game or two does not move it), then the median across leagues. The dataset's own
+	// round numbers are not usable (every round was loaded as 1). Null before the season has two rounds.
 	private Integer matchday(Catalog c) {
 		if (c.leagues().isEmpty()) {
 			return null;
 		}
-		String strongest = leagues(c).leagues().stream().findFirst()
-				.flatMap(l -> c.leagues().stream().filter(x -> x.id().equals(l.id())).findFirst())
-				.map(Catalog.League::competitionId).orElse(null);
-		if (strongest == null) {
-			return null;
-		}
 		String data = CatalogLoader.schema(c.snapshot());
-		List<String> rounds = jdbc.sql("SELECT round FROM " + data
-				+ ".game WHERE competition_id = :c AND date >= :from AND date < :asOf AND round IS NOT NULL")
-				.param("c", strongest).param("from", Date.valueOf(c.snapshot().asOf().minusDays(7)))
-				.param("asOf", Date.valueOf(c.snapshot().asOf())).query(String.class).list();
-		Integer best = null;
-		for (String r : rounds) {
-			Matcher m = ROUND_NUMBER.matcher(r);
-			if (m.find()) {
-				int n = Integer.parseInt(m.group(1));
-				best = best == null ? n : Math.max(best, n);
+		Map<String, Map<Long, Integer>> played = new HashMap<>();
+		jdbc.sql("SELECT g.competition_id, g.home_team_id, g.away_team_id FROM " + data + ".game g JOIN " + data
+				+ ".competition k ON k.competition_id = g.competition_id WHERE k.type = 'domestic_league' AND g.national = 0"
+				+ " AND g.date >= :from AND g.date < :asOf").param("from", Date.valueOf(c.seasonStart()))
+				.param("asOf", Date.valueOf(c.snapshot().asOf())).query(rs -> {
+					Map<Long, Integer> m = played.computeIfAbsent(rs.getString(1), k -> new HashMap<>());
+					m.merge(rs.getLong(2), 1, Integer::sum);
+					m.merge(rs.getLong(3), 1, Integer::sum);
+				});
+		List<Integer> perLeague = new ArrayList<>();
+		for (Map<Long, Integer> m : played.values()) {
+			if (m.size() >= 3) {
+				List<Integer> v = new ArrayList<>(m.values());
+				v.sort(null);
+				perLeague.add(v.get(v.size() / 4));
 			}
 		}
-		return best;
+		if (perLeague.isEmpty()) {
+			return null;
+		}
+		perLeague.sort(null);
+		int day = perLeague.get(perLeague.size() / 2);
+		return day >= 2 ? day : null;
 	}
 
 	public List<SearchHit> search(Catalog c, String query, int limit) {

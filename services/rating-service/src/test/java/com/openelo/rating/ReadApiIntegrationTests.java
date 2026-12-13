@@ -156,6 +156,7 @@ class ReadApiIntegrationTests {
 		assertEquals(2, p.get("history").size());
 		assertEquals("arsenal-fc-1", p.get("club").get("id").asString());
 		assertEquals(1915, p.get("club").get("rating").asLong());
+		assertEquals(1915, p.get("club").get("base").asLong());
 	}
 
 	@Test
@@ -191,7 +192,9 @@ class ReadApiIntegrationTests {
 		JsonNode week = json("/week");
 		assertEquals("cole-palmer-20", week.get("risers").get(0).get("id").asString());
 		assertEquals("mohamed-salah-30", week.get("fallers").get(0).get("id").asString());
-		assertEquals(12, week.get("matchday").asInt());
+		// matchday counts games played this season (each of the three clubs has played two), not the dataset's round labels
+		assertEquals(2, week.get("matchday").asInt());
+		assertTrue(week.get("story").get("title").asString().contains("climbs +"));
 		JsonNode hits = json("/search?q=sak");
 		assertEquals(1, hits.size());
 		assertEquals("player", hits.get(0).get("kind").asString());
