@@ -303,6 +303,8 @@ function niceTicks(lo, hi, count) {
    so every name has the same shape in the layout. Decorative: the name is always written next to it. */
 let crestMap = {};
 try { const r = await fetch('/crests/crests.json'); if (r.ok) crestMap = await r.json(); } catch { /* none: initials */ }
+/* Leagues and nations have no crest files yet: show the image only when there is one, never initials. */
+export function badge(name, url) { return url || crestMap[name] ? crest(name, url) : ''; }
 export function crest(name, url) {
   if (!url && crestMap[name]) url = `/crests/${crestMap[name]}`;
   if (url) return `<img class="crest" src="${escape(url)}" alt="" width="20" height="20" loading="lazy">`;

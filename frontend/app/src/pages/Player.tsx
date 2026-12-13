@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Back } from '../components/Back';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
-import { Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
+import { Badge, Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
 import { getBook, getClubs, getPlayer, getPool, getQuote, marketIsReal, marketOf, refreshData } from '../lib/data';
 import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money } from '../lib/format';
 import { useMedia } from '../lib/prefs';
@@ -155,7 +155,7 @@ export function Player({ id }: { id: string }) {
     <div className="page">
       <Back />
       <div className="head">
-        <div><h1>{p.name}</h1><p className="sub">{p.position} at <a className="link" href={href.club(p.club.id)}><Crest name={p.club.name} url={p.club.crest} />{p.club.name}</a>, {p.age}, <Crest name={p.nation} url={p.nationCrest} />{p.nation}</p></div>
+        <div><h1>{p.name}</h1><p className="sub">{p.position} at <a className="link" href={href.club(p.club.id)}><Crest name={p.club.name} url={p.club.crest} />{p.club.name}</a>, {p.age}, <Badge name={p.nation} url={p.nationCrest} />{p.nation}</p></div>
         <div className="actions">
           <button type="button" className="btn press" aria-pressed={watching} onClick={() => toast(toggleWatch(id) ? `Watching ${p.shortName}. Find him under Players you watch.` : `Stopped watching ${p.shortName}.`)}>{watching ? 'Watching' : 'Watch'}</button>
           <a className="btn press hide-phone" href={href.compare(id)}>Compare</a>

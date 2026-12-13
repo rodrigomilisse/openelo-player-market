@@ -2,7 +2,7 @@
 import { immersive, curveFormation, textFormation, fieldFormation } from './scene.js';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 import { getPlayer, getClubs } from './api.js';
-import { crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
+import { badge, crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
 
 shell();
 const player = await getPlayer((param('id') || document.body.dataset.id || 'tiago-mendonca').replace(/[^a-z0-9-]/g, ''));
@@ -19,7 +19,7 @@ function render(p) {
   document.title = `${p.name}: ${number.format(p.rating)} OpenElo`;
   field('surname').textContent = p.shortName;
   fitSurname();
-  field('identity').innerHTML = [`<a href="${clubUrl(p.club.id)}">${crest(p.club.name, p.club.crest)}${escape(p.club.name)}</a>`, p.position.toLowerCase(), p.age, p.nation && `${crest(p.nation, p.nationCrest)}${escape(p.nation)}`].filter(Boolean).join(', ');
+  field('identity').innerHTML = [`<a href="${clubUrl(p.club.id)}">${crest(p.club.name, p.club.crest)}${escape(p.club.name)}</a>`, p.position.toLowerCase(), p.age, p.nation && `${badge(p.nation, p.nationCrest)}${escape(p.nation)}`].filter(Boolean).join(', ');
   field('name').textContent = p.name;
   field('legend-player').textContent = p.shortName;
   field('legend-club').textContent = p.club.name;

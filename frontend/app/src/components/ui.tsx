@@ -73,6 +73,8 @@ export const Spark = ({ values, w = 72, h = 22 }: { values: number[]; w?: number
 
 /* A crest for a club, league or national team. Uses the data's `crest` image when there is one, otherwise a tinted
    monogram, so every name has the same shape in the layout. Decorative: the name is always written next to it. */
+/* Leagues and nations have no crest files yet: image only, never initials. */
+export function Badge({ name, url }: { name?: string; url?: string }) { return url || crestUrl(name) ? <Crest name={name} url={url} /> : null; }
 export function Crest({ name, url }: { name?: string; url?: string }) {
   url = url || crestUrl(name);
   if (url) return <img className="crest" src={url} alt="" width={18} height={18} loading="lazy" />;

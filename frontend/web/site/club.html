@@ -99,7 +99,7 @@
 <script type="module">
   import { getClub } from './api.js';
   import { immersive, curveFormation, columnsFormation, fieldFormation } from './scene.js';
-  import { crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, playerUrl, clubUrl, lineChart, notFound } from './site.js';
+  import { badge, crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, playerUrl, clubUrl, lineChart, notFound } from './site.js';
   shell();
   const c = await getClub((param('id') || document.body.dataset.id || 'vale-do-sado-fc').replace(/[^a-z0-9-]/g, ''));
   if (!c) notFound('club');
@@ -121,7 +121,7 @@
       ],
     });
     document.title = `${c.name}: ${number.format(c.rating)} OpenElo`;
-    field('identity').innerHTML = `${crest(c.name, c.crest)}<a href="leagues.html#${c.league.id}">${crest(c.league.name, c.league.crest)}${escape(c.league.name)}</a>, ratings as of ${longDate(c.asOf)}`;
+    field('identity').innerHTML = `${crest(c.name, c.crest)}<a href="leagues.html#${c.league.id}">${badge(c.league.name, c.league.crest)}${escape(c.league.name)}</a>, ratings as of ${longDate(c.asOf)}`;
     field('name').textContent = c.name;
     const above = c.squad.filter((p) => p.gap > 0).length;
     field('stage-squad').innerHTML = `Every player against the club's ${number.format(c.rating)}: <span class="gold">${above} above it</span>, ${c.squad.length - above} below.`;

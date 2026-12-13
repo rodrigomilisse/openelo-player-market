@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chart } from '../components/Chart';
-import { Change, Crest, Segmented, Sheet } from '../components/ui';
+import { Badge, Change, Crest, Segmented, Sheet } from '../components/ui';
 import { Back } from '../components/Back';
 import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, loadInactive, supportsInactive } from '../lib/data';
 import { credits, day, int, MINUS, ordinal, signedInt } from '../lib/format';
@@ -101,8 +101,8 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
             <tbody>{list.slice(0, limit).map((p: any, i: number) => (
               <tr key={p.id} className={`row ${p.active === false ? 'inactive' : ''}`} onClick={go(href.player(p.id))}>
                 <td className="faint">{p.active === false ? '\u2013' : sort === 'rating' && !q && !league && !club && !pos && !age && !watched && !mine ? p.rank : i + 1}</td>
-                <td><a href={href.player(p.id)}>{p.name}</a>{p.active === false && <span className="tag">Inactive</span>}<span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, {p.club}</span></span></td>
-                <td className="hide-phone muted">{p.club}</td>
+                <td><a href={href.player(p.id)}>{p.name}</a>{p.active === false && <span className="tag">Inactive</span>}<span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, <Crest name={p.club} />{p.club}</span></span></td>
+                <td className="hide-phone muted"><a href={href.club(p.clubId)}><Crest name={p.club} />{p.club}</a></td>
                 <td className="num rating">{int(p.rating)}</td><td className="num hide-phone"><Change v={p.week} fmt={signedInt} /></td><td className="num hide-phone"><Change v={p.season} fmt={signedInt} /></td>
                 <td className="num">{market ? credits(p.price) : p.age}</td><td className="num hide-phone">{market ? p.payoutDay.toFixed(4) : credits(p.price)}</td>
               </tr>))}</tbody>
@@ -111,14 +111,14 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
       </>)}
       {what === 'clubs' && (
         <table><thead><tr><th>#</th><th>Club</th><th className="hide-phone">League</th><th className="num">Rating</th><th className="num">Last match</th><th className="num hide-phone">Points</th></tr></thead>
-          <tbody>{clubsAll.map((c: any) => <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.rank}</td><td><a href={href.club(c.id)}>{c.name}</a></td><td className="hide-phone muted">{c.league.name}</td><td className="num rating">{int(c.rating)}</td><td className="num"><Change v={c.week} fmt={signedInt} /></td><td className="num hide-phone">{c.points}</td></tr>)}</tbody></table>)}
+          <tbody>{clubsAll.map((c: any) => <tr key={c.id} className="row" onClick={go(href.club(c.id))}><td className="faint">{c.rank}</td><td><a href={href.club(c.id)}><Crest name={c.name} url={c.crest} />{c.name}</a></td><td className="hide-phone muted">{c.league.name}</td><td className="num rating">{int(c.rating)}</td><td className="num"><Change v={c.week} fmt={signedInt} /></td><td className="num hide-phone">{c.points}</td></tr>)}</tbody></table>)}
       {what === 'leagues' && (<>
         <table><thead><tr><th>#</th><th>League</th><th className="hide-phone">Country</th><th className="num">Average rating</th><th className="num hide-phone">Clubs</th><th className="hide-phone">Strongest club</th><th className="num"><span className="sr">Show clubs</span></th></tr></thead>
           <tbody>{L.leagues.slice().sort((x: any, y: any) => y.rating - x.rating).map((l: any, i: number) => { const top = l.clubs.slice().sort((x: any, y: any) => y.rating - x.rating)[0]; const isOpen = openLeague === l.id; return [
             <tr key={l.id} className="row" onClick={() => setOpenLeague(isOpen ? '' : l.id)}>
               <td className="faint">{i + 1}</td><td><button type="button" className="link" style={{ textDecoration: 'none' }} aria-expanded={isOpen} aria-controls={`lg-${l.id}`}>{l.name}</button><span className="tiny faint hide-desk" style={{ display: 'block' }}>{l.country}, {l.clubs.length} clubs</span></td>
               <td className="hide-phone muted">{l.country}</td><td className="num rating">{int(l.rating)}</td><td className="num hide-phone">{l.clubs.length}</td>
-              <td className="hide-phone"><a className="link" href={href.club(top.id)}>{top.name}</a> <span className="rating small">{int(top.rating)}</span></td>
+              <td className="hide-phone"><a className="link" href={href.club(top.id)}><Crest name={top.name} />{top.name}</a> <span className="rating small">{int(top.rating)}</span></td>
               <td className="num muted small">{isOpen ? 'Hide clubs' : 'Show clubs'}</td>
             </tr>,
             isOpen && <tr key={l.id + '-clubs'}><td colSpan={7} style={{ padding: '4px 0 20px' }} id={`lg-${l.id}`}>
@@ -141,7 +141,7 @@ export function Club({ id }: { id: string }) {
   return (
     <div className="page">
       <Back />
-      <div className="head"><div><h1><Crest name={c.name} url={c.crest} />{c.name}</h1><p className="sub"><Crest name={c.league.name} url={c.league.crest} />{c.league.name}. {ordinal(c.rank.table)} in the table with {c.rank.points} points.</p></div></div>
+      <div className="head"><div><h1><Crest name={c.name} url={c.crest} />{c.name}</h1><p className="sub"><Badge name={c.league.name} url={c.league.crest} />{c.league.name}. {ordinal(c.rank.table)} in the table with {c.rank.points} points.</p></div></div>
       <div className="halves">
         <p className="bridge">A club’s rating is where every one of its players starts</p>
         <section className="half player" aria-labelledby="cr">
