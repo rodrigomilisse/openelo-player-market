@@ -100,19 +100,19 @@ tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
 
 ## Site-wide
 
-### B. Add club and national-team crests
+### B. Add club, national-team and league crests
 
-- **Wanted:** show the crest next to club names and the flag or crest next to national
-  teams, wherever they appear (player hero, season chart labels, rankings, club pages,
-  compare, portfolio).
+- **Wanted:** show the crest next to club names, the flag or crest next to national
+  teams, and the league logo next to league names, wherever they appear (player hero,
+  season chart labels, rankings, leagues page, club pages, compare, portfolio).
 - **Where it stands:** nothing in the site, the data contract (`site/README.md`) or
-  `pipeline/export.py` carries a crest or logo today; clubs and nations are names only.
+  `pipeline/export.py` carries a crest or logo today; clubs, nations and leagues are names only.
 - **To settle before building:**
   - **Source and rights.** Like the player photo (an open rights question in
-    `frontend/CLAUDE.md`), club crests are trademarks. The API-Football feed the pipeline
+    `frontend/CLAUDE.md`), club crests and league logos are trademarks. The API-Football feed the pipeline
     uses serves logo URLs, but using them on a public site needs a rights decision. National
     flags are free to use.
-  - **Data contract.** Add a `crest` field to clubs and nations in the export and the mock
+  - **Data contract.** Add a `crest` field to clubs, nations and leagues in the export and the mock
     world (the mock world is fictional, so it needs placeholder crests).
   - **Style.** Small, single-tone or tinted in the page colour, so it fits the night
     stadium look rather than a row of full-colour badges.
