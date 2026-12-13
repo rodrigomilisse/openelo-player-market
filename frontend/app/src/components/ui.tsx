@@ -1,3 +1,4 @@
+import { crestUrl } from '../lib/crests';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
@@ -73,6 +74,7 @@ export const Spark = ({ values, w = 72, h = 22 }: { values: number[]; w?: number
 /* A crest for a club, league or national team. Uses the data's `crest` image when there is one, otherwise a tinted
    monogram, so every name has the same shape in the layout. Decorative: the name is always written next to it. */
 export function Crest({ name, url }: { name?: string; url?: string }) {
+  url = url || crestUrl(name);
   if (url) return <img className="crest" src={url} alt="" width={18} height={18} loading="lazy" />;
   const words = String(name ?? '?').replace(/^(FC|CD|SD|UD|CF|SC|Real|Atlético|Deportivo|Racing)\s+/i, '').split(/\s+/).filter(Boolean);
   const mono = words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? '?').slice(0, 2);

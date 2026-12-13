@@ -301,7 +301,10 @@ function niceTicks(lo, hi, count) {
 
 /* A crest for a club, league or national team. Uses data's `crest` image when there is one, otherwise a tinted monogram,
    so every name has the same shape in the layout. Decorative: the name is always written next to it. */
+let crestMap = {};
+try { const r = await fetch('/crests/crests.json'); if (r.ok) crestMap = await r.json(); } catch { /* none: initials */ }
 export function crest(name, url) {
+  if (!url && crestMap[name]) url = `/crests/${crestMap[name]}`;
   if (url) return `<img class="crest" src="${escape(url)}" alt="" width="20" height="20" loading="lazy">`;
   const words = String(name || '?').replace(/^(FC|CD|SD|UD|CF|SC|Real|Atlético|Deportivo|Racing)\s+/i, '').split(/\s+/).filter(Boolean);
   const mono = words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2);
