@@ -4,10 +4,12 @@ Every item in `feedback-notes.md` was built in both frontends where the code all
 The site (`frontend/web/site`) and the app (`frontend/app`) now live on one branch. This
 file lists what could not be finished by editing code, and what to check.
 
-**Not yet checked in a browser.** Type-check (`npx tsc --noEmit`), the app's tests, the
-guard tests (`node --test frontend/web/build/guard.test.mjs`, 40 pass) and the data
-functions (`week()`, `projection()`) were run. A screenshot pass of the pages was not
-completed, so look at the pages before relying on the layout.
+**Checked in a browser (site only):** the This week page, the player page order and
+titles, the crest on the player page, the portfolio controls, and the transfer chart drawn
+through `lineChart` with a made-up Tottenham to Bayern move (one unbroken line, a vertical
+step, both clubs named). Type-check, the app's tests and the guard tests (40 pass) also ran.
+**Not looked at:** `frontend/app` in a browser, the phone layout, dark theme, and the
+crests on the club and leagues pages. Look at those before relying on them.
 
 ## Left undone
 

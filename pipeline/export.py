@@ -157,7 +157,7 @@ def main() -> None:
         assists = sum(a for _, _, a in p["window"])
         return [
             {"key": "club", "value": round(club_rating), "label": club_label,
-             "explain": f"{club_label}'s rating after its latest match."},
+             "explain": f"Rated {round(club_rating)} after its latest match."},
             {"key": "selection", "value": round(selection),
              "label": "Regular starter" if selection >= 40 else "In and out of the side" if selection > -40 else "Mostly on the bench",
              "explain": f"How often he is picked and starts, against what {club_label}'s 16 most-used players get on average."},

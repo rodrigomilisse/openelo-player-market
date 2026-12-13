@@ -208,13 +208,13 @@ function partsOf(p, club, reference) {
   const starts = p.window.filter((s) => s === 1).length;
   return [
     { key: 'club', value: Math.round(club.rating), label: club.name,
-      explain: `${club.name}'s rating after its latest match.` },
+      explain: `Rated ${Math.round(club.rating)} after its latest match.` },
     { key: 'selection', value: Math.round(selection), label: selection >= 40 ? 'Regular starter' : selection > -40 ? 'In and out of the side' : 'Mostly on the bench',
       explain: `He started ${starts} of his last ${p.window.length} matchday squads. ${selection >= 0 ? 'That is more' : 'That is less'} than ${club.name}'s ${p.position === 'Goalkeeper' ? 'standard for a first-choice keeper' : '16 most-used players play on average'}.` },
     { key: 'goals', value: Math.round(output), label: 'Goals and assists',
-      explain: `${goals} goals and ${assists} assists in his last ${p.output.length} squads, ${((goals + assists) / (minutes / 90 || 1)).toFixed(2)} per 90 minutes.` },
+      explain: `${goals} ${goals === 1 ? 'goal' : 'goals'} and ${assists} ${assists === 1 ? 'assist' : 'assists'} in his last ${p.output.length} squads, ${((goals + assists) / (minutes / 90 || 1)).toFixed(2)} per 90 minutes.` },
     { key: 'national', value: Math.round(p.national), label: p.national ? `${p.nation} call-ups` : 'No national call-ups',
-      explain: p.national ? `Picked in ${p.nation}'s recent squads.` : 'Not picked for his national team recently.' },
+      explain: p.national ? `Called up by ${p.nation} recently.` : 'Not picked for his national team recently.' },
     { key: 'absence', value: -Math.round(p.absence), label: p.absence >= 1 ? 'Recent absence' : 'No recent absence',
       explain: p.absence >= 1 ? 'Points taken off for matches he has missed recently, until he plays again.' : 'He has not missed matches recently.' },
   ];
