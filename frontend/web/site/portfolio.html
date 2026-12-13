@@ -88,7 +88,7 @@
         <p>Paid in <span class="clock" data-field="clock"></span></p>
         <p data-field="share"></p>
         <form class="whatif" data-field="whatif" aria-label="Change what the projection assumes" onsubmit="return false">
-          <label>Credits in the pool <input type="number" min="0" step="1000" inputmode="numeric" data-param="balance"></label>
+          <label>Credits in the pool <input type="number" min="0" step="any" inputmode="decimal" data-param="balance"></label>
           <label>Paid out each day, % of the pool <input type="number" min="0" max="100" step="0.05" inputmode="decimal" data-param="drain"></label>
           <label>Your players' ratings move by <output data-field="shift-out">0 points</output>
             <input type="range" min="-100" max="100" step="5" value="0" data-param="shift" aria-label="Rating change in points for all your players"></label>
@@ -182,7 +182,8 @@
     const rows = all.filter((r) => !q || `${r.p.name} ${r.p.club}`.toLowerCase().includes(q))
       .sort((a, b) => by === 'name' ? a.p.name.localeCompare(b.p.name) : sorters[by](b) - sorters[by](a));
     field('pos-controls').hidden = !all.length;
-    const changed = params.balance !== defaults.balance || params.drain !== defaults.drain || params.shift !== 0;
+    const differs = (a, b) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b));   // the drain goes through a percent field, so compare with a tolerance
+    const changed = differs(params.balance, defaults.balance) || differs(params.drain, defaults.drain) || params.shift !== 0;
     field('reset-params').hidden = !changed;
     field('shift-out').textContent = `${params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}${Math.abs(params.shift)} points`;
     field('whatif-note').textContent = changed ? 'This projection uses your changes, not today\'s figures.' : '';

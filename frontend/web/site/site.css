@@ -304,3 +304,13 @@ body.quiet .header-cta { display: none }
 .crest { display: inline-block; width: 1.25em; height: 1.25em; margin-right: 0.45em; vertical-align: -0.2em; flex: none; object-fit: contain }
 .crest-mono { display: inline-grid; place-items: center; border-radius: 6px; border: 1px solid rgba(var(--ink-rgb), 0.35); color: var(--club);
   font: 700 0.6em/1 var(--ui); letter-spacing: 0.02em; width: 2em; height: 2em; vertical-align: -0.45em; margin-right: 0.55em }
+
+/* Cards: flat panes with a thin line and a small radius, the same family as the tables on Rankings (no gloss, no refraction, no pointer light) */
+.glass-panel { border-radius: 14px; border: 1px solid var(--line); background: rgba(var(--pane-2), 0.5);
+  box-shadow: 0 10px 30px rgba(var(--shade), calc(0.22 * var(--shade-k)));
+  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4) }
+.glass-panel::before, .glass-panel::after { display: none }
+:root[data-theme="light"] .glass-panel { outline: 0 }
+.kpis { border-radius: 14px }
+
+.button[hidden] { display: none }
