@@ -25,7 +25,7 @@ import com.openelo.rating.web.Views.*;
 @Service
 public class Pages {
 
-	static final int MOVERS_FROM_TOP = 2000, STORY_CAP = 100, STORY_RANK = 3000;
+	static final int MOVERS_FROM_TOP = 250, STORY_CAP = 100, STORY_RANK = 3000;
 
 
 	private final JdbcClient jdbc;
@@ -78,16 +78,16 @@ public class Pages {
 		String label = clubName == null || clubName.isBlank() ? "His club" : clubName;
 		return List.of(
 				new Part("club", club, label,
-						"His club's rating after its last match" + (CLUB_WEIGHT < 1 ? ", counted at " + Math.round(CLUB_WEIGHT * 100) + "% of its distance from 1600" : "") + ". Every player starts from his team: OpenElo rates teams from results, then adjusts for each player."),
+						"His club's rating after its last match" + (CLUB_WEIGHT < 1 ? ", counted at " + Math.round(CLUB_WEIGHT * 100) + "% of its distance from 1600" : "") + ". It is the starting point for every player at the club."),
 				new Part("selection", selection,
 						selection >= 40 ? "Regular starter" : selection > -40 ? "In and out of the side" : "Mostly on the bench",
 						"How often he is picked and starts, against what " + label + "'s 16 most-used players get on average."),
 				new Part("goals", goals, "Goals and assists",
-						"Goals and assists in his recent squads, per 90 minutes, with 5 scoreless matches added so a few lucky minutes can't carry it."),
+						"Goals and assists per 90 minutes in his recent matches for his club and country."),
 				new Part("national", national, national != 0 ? "National-team call-ups" : "No national call-ups",
-						"Being selected by a strong national team adds points; not being picked never takes any away."),
+						"Call-ups to a strong national team."),
 				new Part("absence", absence, absence <= -1 ? "Recent absence" : "No recent absence",
-						absence <= -1 ? "Matches missed recently cost a little, recovered as he plays again."
+						absence <= -1 ? "Matches he has missed recently."
 								: "He has not missed matches recently."));
 	}
 

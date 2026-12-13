@@ -1,0 +1,16 @@
+// The fictional mock world in frontend/web/site/mock.js (aliased as '@mock'). Shapes follow the site's data contract.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function player(id: string): any;
+export function club(id: string): any;
+export function rankings(): any;
+export function clubs(): any[];
+export function leagues(): any;
+export function week(): any;
+export function search(query: string, limit?: number): any[];
+export function market(): any;
+export function book(id: string): any;
+export function quote(id: string, side: 'buy' | 'sell', amount: number): any;
+export interface PayoutParams { balance?: number; drain?: number; shift?: number }
+export function pool(extraWeight?: number, o?: PayoutParams): any;
+export function projection(positions: Record<string, { shares: number }>, o?: PayoutParams): any;
+export const FEES: { taker: number; mint: number };

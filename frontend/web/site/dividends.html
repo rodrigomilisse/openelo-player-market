@@ -20,5 +20,34 @@
     </section>
   </main>
 </div>
+<script type="module">
+  import { shell, field, escape, number } from './site.js';
+  import { getPool } from './api.js';
+  import { boxScene, portfolio, cr, tradeUrl } from './market-ui.js';
+  shell();
+  const draw = async () => {
+    boxScene({ next: { href: 'portfolio.html', label: 'Portfolio' } });
+    const { w, rows, proj } = await portfolio();
+    const pool = await getPool(proj.myWeight);
+    field('pool').innerHTML = [[cr(pool.balance), 'credits in the pool'], [`${(pool.drain * 100).toFixed(2)}%`, 'of the pool paid out each day'],
+      [cr(pool.payoutToday), "today's payout to all holders"], [`${(proj.weightShare * 100).toFixed(3)}%`, 'of it is yours']]
+      .map(([v, l]) => `<div class="glass-panel"><strong>${v}</strong><span>${l}</span></div>`).join('');
+    const hi = Math.max(0.01, ...proj.rows.map((r) => r.high));
+    field('proj').innerHTML = proj.rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th>
+      <th class="num" scope="col">Weight share</th><th scope="col">One match either way</th><th class="num" scope="col">Next payout</th></tr></thead><tbody>${proj.rows.sort((a, b) => b.next - a.next).map((r) => `<tr>
+      <td><a href="${tradeUrl(r.id)}">${escape(r.name)}</a><small>${escape(r.club)} · ${number.format(r.rating)}</small></td><td class="num">${number.format(r.shares)}</td>
+      <td class="num muted">${(r.weightShare * 100).toFixed(4)}%</td>
+      <td class="bar"><div class="range-bar" title="${cr(r.low)} to ${cr(r.high)}"><i style="left:${r.low / hi * 100}%;right:${100 - r.high / hi * 100}%"></i><b style="left:${r.next / hi * 100}%"></b></div></td>
+      <td class="num gold money">${cr(r.next)}</td></tr>`).join('')}
+      <tr><td><strong>Total</strong></td><td></td><td class="num muted">${(proj.weightShare * 100).toFixed(4)}%</td><td class="muted">${cr(proj.low)} to ${cr(proj.high)}</td><td class="num gold money">${cr(proj.next)}</td></tr></tbody></table></div>`
+      : '<p class="empty">Nothing to pay yet. <a href="rankings.html">Back a player</a> and his next payout shows here.</p>';
+    const paid = w.history.filter((h) => h.kind === 'dividend');
+    field('history').innerHTML = paid.length ? `<ol class="rows">${paid.map((h) => `<li class="mover"><span>${new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+      <small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`).join('')}</ol>`
+      : '<p class="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC. The portfolio page shows what it would be.</p>';
+  };
+  await draw();
+  document.querySelector('main').addEventListener('pageshow-again', draw);
+</script>
 </body>
 </html>

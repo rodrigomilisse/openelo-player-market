@@ -2,7 +2,7 @@
 import { immersive, curveFormation, textFormation, fieldFormation } from './scene.js';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 import { getPlayer, getClubs } from './api.js';
-import { shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
+import { crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
 
 shell();
 const player = await getPlayer((param('id') || document.body.dataset.id || 'tiago-mendonca').replace(/[^a-z0-9-]/g, ''));
@@ -19,7 +19,7 @@ function render(p) {
   document.title = `${p.name}: ${number.format(p.rating)} OpenElo`;
   field('surname').textContent = p.shortName;
   fitSurname();
-  field('identity').innerHTML = [`<a href="${clubUrl(p.club.id)}">${escape(p.club.name)}</a>`, p.position.toLowerCase(), p.age, p.nation && escape(p.nation)].filter(Boolean).join(', ');
+  field('identity').innerHTML = [`<a href="${clubUrl(p.club.id)}">${crest(p.club.name, p.club.crest)}${escape(p.club.name)}</a>`, p.position.toLowerCase(), p.age, p.nation && `${crest(p.nation, p.nationCrest)}${escape(p.nation)}`].filter(Boolean).join(', ');
   field('name').textContent = p.name;
   field('legend-player').textContent = p.shortName;
   field('legend-club').textContent = p.club.name;
@@ -146,6 +146,8 @@ function renderSeason(p) {
     ? `${p.shortName}'s rating went from ${h[0].rating} to ${last.rating}. Since he joined, ${p.club.name}'s has gone from ${h[since].clubRating} to ${last.clubRating}.`
     : `${p.shortName}'s rating went from ${h[0].rating} to ${last.rating} this season; ${p.club.name}'s from ${h[0].clubRating} to ${last.clubRating}.`;
   lineChart(field('season-chart'), field('season-readout'), {
+    // the export names both clubs; the rating service only gives the rating step, so there the new club is named alone
+    moves: p.moves?.length ? p.moves : moves.map((i) => ({ date: h[i].date, from: '', to: i === since ? p.club.name : '' })),
     dates: h.map((d) => d.date),
     series: [
       { label: p.shortName, cls: 'line-player', values: h.map((d) => d.rating), color: '#FFD66B' },
@@ -153,7 +155,6 @@ function renderSeason(p) {
     ],
     band: [0, 1],
     moments,
-    breaks: moves,
     idle: `Point at the chart to read any matchday. Today he is <strong>${signed(last.rating - last.clubRating)}</strong> from ${escape(p.club.name)}'s ${number.format(last.clubRating)}.`,
     read: (i) => {
       const d = h[i];

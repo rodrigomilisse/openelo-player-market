@@ -123,9 +123,7 @@ export function rankingPages(about, eligible, asOf) {
 /* ---------- the matchday (week) ---------- */
 export const weekBlock = (w, withHeading = true) => `${withHeading ? '' : ''}${w.story ? `<p><strong>${esc(w.story.title)}.</strong> ${esc(w.story.text)}</p>` : ''}
       <h2>Biggest risers</h2>${table(['Player', 'Club', 'Rating', 'Change'], (w.risers || []).map((r) => [`<a href="${pl(r.id)}">${esc(r.name)}</a>`, `<a href="${cl(r.clubId)}">${esc(r.club)}</a>`, fmt(r.rating), signed(r.change)]), { num: [2, 3] })}
-      <h2>Biggest fallers</h2>${table(['Player', 'Club', 'Rating', 'Change'], (w.fallers || []).map((r) => [`<a href="${pl(r.id)}">${esc(r.name)}</a>`, `<a href="${cl(r.clubId)}">${esc(r.club)}</a>`, fmt(r.rating), signed(r.change)]), { num: [2, 3] })}
-      <h2>The top ten</h2>${table(['Player', 'Club', 'Rating'], (w.top || []).map((r) => [`<a href="${pl(r.id)}">${esc(r.name)}</a>`, `<a href="${cl(r.clubId)}">${esc(r.club)}</a>`, fmt(r.rating)]), { num: [2] })}
-      <h2>Clubs on the move</h2>${table(['Club', 'Rating', 'Change', 'Last match'], (w.clubs || []).map((c) => [`<a href="${cl(c.id)}">${esc(c.name)}</a>`, fmt(c.rating), signed(c.change), esc(c.note)]), { num: [1, 2] })}`;
+      <h2>Biggest fallers</h2>${table(['Player', 'Club', 'Rating', 'Change'], (w.fallers || []).map((r) => [`<a href="${pl(r.id)}">${esc(r.name)}</a>`, `<a href="${cl(r.clubId)}">${esc(r.club)}</a>`, fmt(r.rating), signed(r.change)]), { num: [2, 3] })}`;
 
 export function weekPage(about, w) {
   const title = `Player ratings, week of ${longDate(w.asOf)} | OpenElo`;

@@ -20,10 +20,10 @@ export async function marketById() {
 }
 
 /* Everything the reader holds, priced now, with the next payout if ratings stay as they are. */
-export async function portfolio() {
+export async function portfolio(opts) {
   const w = wallet();
   const byId = await marketById();
-  const proj = await getProjection(w.positions);
+  const proj = await getProjection(w.positions, opts);
   const next = new Map(proj.rows.map((r) => [r.id, r]));
   const rows = Object.entries(w.positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ id, ...x, p: byId.get(id), proj: next.get(id) })).filter((x) => x.p)
     .map((x) => ({ ...x, value: x.shares * x.p.price, gain: x.shares * x.p.price - x.cost }));

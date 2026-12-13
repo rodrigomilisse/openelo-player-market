@@ -50,22 +50,13 @@
     <div class="grid-2">
       <section class="glass-panel" aria-labelledby="risers-title">
         <h2 id="risers-title">Biggest risers</h2>
+        <p class="section-lede">Among the 250 highest rated players.</p>
         <ol class="rows" data-field="risers"></ol>
       </section>
       <section class="glass-panel" aria-labelledby="fallers-title">
         <h2 id="fallers-title">Biggest fallers</h2>
+        <p class="section-lede">Among the 250 highest rated players.</p>
         <ol class="rows" data-field="fallers"></ol>
-      </section>
-    </div>
-
-    <div class="grid-2">
-      <section class="glass-panel" aria-labelledby="top-title">
-        <div class="section-head"><h2 id="top-title">The top ten</h2><a class="button" href="rankings.html">Full rankings</a></div>
-        <ol class="rows" data-field="top"></ol>
-      </section>
-      <section class="glass-panel" aria-labelledby="clubs-title">
-        <div class="section-head"><h2 id="clubs-title">Clubs that moved</h2><a class="button" href="leagues.html">All leagues</a></div>
-        <ol class="rows" data-field="clubs"></ol>
       </section>
     </div>
 
@@ -104,9 +95,6 @@
     <h2><a href="${playerUrl(w.story.playerId)}">${escape(w.story.title)}</a></h2><p>${escape(w.story.text)}</p>`;
   field('risers').innerHTML = w.risers.map((r) => moverRow(r)).join('');
   field('fallers').innerHTML = w.fallers.map((r) => moverRow(r)).join('');
-  field('top').innerHTML = w.top.map((r, i) => moverRow({ ...r, note: `#${i + 1}` })).join('');
-  field('clubs').innerHTML = w.clubs.map((c) => `<li class="mover"><a href="${clubUrl(c.id)}">${escape(c.name)}</a><small>${escape(c.note)}</small>
-    <span class="e">${number.format(c.rating)}</span><span class="c ${direction(c.change)}">${signed(c.change)}</span></li>`).join('');
 </script>
 </body>
 </html>

@@ -36,6 +36,7 @@ import db  # noqa: E402
 from rate import TEAM, PLAYER  # noqa: E402
 
 FORMULA = "OpenElo beta 0.1"
+WEEK_POOL = 250   # risers and fallers on the week page come from the top 250 rated players
 POSITIONS = {"G": "Goalkeeper", "D": "Defender", "M": "Midfielder", "F": "Forward"}
 
 # Player.published, with its parts kept: total = club + selection + goals + national + absence.
@@ -249,16 +250,16 @@ def main() -> None:
         assists = sum(a for _, _, a in p["window"])
         return [
             {"key": "club", "value": round(club_rating), "label": club_label,
-             "explain": "His club's rating after its last match. Every player starts from his team: OpenElo rates teams from results, then adjusts for each player."},
+             "explain": f"Rated {round(club_rating)} after its latest match."},
             {"key": "selection", "value": round(selection),
              "label": "Regular starter" if selection >= 40 else "In and out of the side" if selection > -40 else "Mostly on the bench",
              "explain": f"How often he is picked and starts, against what {club_label}'s 16 most-used players get on average."},
             {"key": "goals", "value": round(p["goals"]), "label": "Goals and assists",
-             "explain": f"{goals:g} goals and {assists:g} assists in his recent squads, per 90 minutes, with 5 scoreless matches added so a few lucky minutes can't carry it."},
+             "explain": f"{goals:g} goals and {assists:g} assists in his recent squads."},
             {"key": "national", "value": round(p["national"]), "label": "National-team call-ups" if round(p["national"]) else "No national call-ups",
-             "explain": "Being selected by a strong national team adds points; not being picked never takes any away."},
+             "explain": "Points for recent call-ups to his national team."},
             {"key": "absence", "value": round(p["absence"]), "label": "Recent absence" if round(p["absence"]) <= -1 else "No recent absence",
-             "explain": "Matches missed recently cost a little, recovered as he plays again." if round(p["absence"]) <= -1 else "He has not missed matches recently."},
+             "explain": "Points taken off for matches he has missed recently, until he plays again." if round(p["absence"]) <= -1 else "He has not missed matches recently."},
         ]
 
     def fix_parts(parts, total):   # rounding: the parts must add up to the published number
@@ -271,8 +272,9 @@ def main() -> None:
     for pid, s in series.items():
         mine = apps[apps.player_id == pid].set_index("fixture_id")
         team = int(s.team_id.iloc[-1])
-        hist, matches = [], []
+        hist, matches, moves = [], [], []
         prev = None
+        prev_team = None
         for r in s.itertuples():
             if r.day == as_of_day and len(hist) and hist[-1]["_day"] == r.day - 1:
                 continue
@@ -293,6 +295,9 @@ def main() -> None:
                                 "assists": int(a.assists) if a is not None else 0,
                                 "change": rating - prev if prev is not None else 0, "rating": rating, "clubRating": club_r})
                 hist.append({"date": iso(r.day - 1), "rating": rating, "clubRating": club_r, "_day": r.day})
+                if prev_team is not None and int(r.team_id) != prev_team:   # a club change: the chart names both clubs
+                    moves.append({"date": iso(r.day - 1), "from": team_name.get(prev_team, "?"), "to": team_name.get(int(r.team_id), "?")})
+                prev_team = int(r.team_id)
             prev = rating
         if not hist:
             continue
@@ -304,7 +309,7 @@ def main() -> None:
             "age": None, "nation": None, "team": team,
             "rating": total, "formula": FORMULA,
             "parts": fix_parts(parts_of(pid, int(last.day), float(last.team_rating), team_name.get(team, "His club")), total),
-            "history": [{k: v for k, v in h.items() if k != "_day"} for h in hist], "matches": matches, "moments": [], "rumours": [],
+            "history": [{k: v for k, v in h.items() if k != "_day"} for h in hist], "matches": matches, "moments": [], "moves": moves, "rumours": [],
             "change": {"lastMatch": matches[-1]["change"] if matches else 0, "season": total - hist[0]["rating"] + (matches[0]["change"] if matches else 0)},
         }
 
@@ -400,15 +405,12 @@ def main() -> None:
               for lid in leagues[leagues.name.isin(big_five)].league_id]
     played = [p[len(p) // 4] for p in played if len(p) >= 10]
     matchday = int(sorted(played)[len(played) // 2]) if played else None
-    movers = sorted(ranked, key=lambda d: -d["_week"])
+    movers = sorted(ranked[:WEEK_POOL], key=lambda d: -d["_week"])   # only the highest rated players can be a riser or faller
     row = lambda d: {"id": d["id"], "name": d["name"], "club": d["club"]["name"], "clubId": d["club"]["id"], "rating": d["rating"], "change": d["_week"]}  # noqa: E731
     star = movers[0] if movers else None
     write(out / "week.json", {
         "asOf": as_of, "matchday": matchday,
         "risers": [row(d) for d in movers[:5]], "fallers": [row(d) for d in movers[::-1][:5]],
-        "top": [row(d) for d in ranked[:10]],
-        "clubs": [{"id": team_id[t], "name": team_name.get(t), "note": club_ref(t)["league"]["name"], "rating": round(club_now[t]), "change": club_week(t)}
-                  for t in sorted(clubs_ranked, key=lambda t: -abs(club_week(t)))[:5]],
         "story": ({"playerId": star["id"], "title": f"{star['name']} climbs {star['_week']} this week",
                    "text": f"He is now rated {star['rating']}, #{star['rank']['world']} of {len(ranked)}."} if star["_week"] > 0 else
                   {"playerId": ranked[0]["id"], "title": f"{ranked[0]['name']} is the top-rated player",

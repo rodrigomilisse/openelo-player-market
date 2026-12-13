@@ -173,6 +173,8 @@ select, .field { background: rgba(var(--well), 0.4); border: 1px solid var(--lin
 .chart-svg .line-price { stroke: var(--up); stroke-width: 2; stroke-dasharray: 5 4 }
 .chart-svg .moment line { stroke: rgba(var(--ink-rgb), 0.28); stroke-dasharray: 2 4 }
 .chart-svg .moment circle { fill: var(--night); stroke: var(--ink); stroke-width: 1.5 }
+.chart-svg .move line { stroke: rgba(var(--ink-rgb), 0.28); stroke-dasharray: 2 4 }
+.chart-svg .move text { fill: var(--ink); font-size: 12.5px; font-family: var(--ui) }
 .chart-svg .moment text { fill: var(--ink); font-size: 12.5px; font-family: var(--ui) }
 .chart-svg .cursor line { stroke: rgba(255, 214, 107, 0.6) }
 .chart-svg .cursor circle { stroke: var(--night); stroke-width: 1.5 }
@@ -298,3 +300,7 @@ body.quiet .header-cta { display: none }
 @media (prefers-reduced-motion: reduce) { .text-tabs .tab-line { transition: none } }
 
 .is-off { display: none !important }
+/* Crests: club, league and national-team marks, tinted to the page colour */
+.crest { display: inline-block; width: 1.25em; height: 1.25em; margin-right: 0.45em; vertical-align: -0.2em; flex: none; object-fit: contain }
+.crest-mono { display: inline-grid; place-items: center; border-radius: 6px; border: 1px solid rgba(var(--ink-rgb), 0.35); color: var(--club);
+  font: 700 0.6em/1 var(--ui); letter-spacing: 0.02em; width: 2em; height: 2em; vertical-align: -0.45em; margin-right: 0.55em }

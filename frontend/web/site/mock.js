@@ -208,15 +208,15 @@ function partsOf(p, club, reference) {
   const starts = p.window.filter((s) => s === 1).length;
   return [
     { key: 'club', value: Math.round(club.rating), label: club.name,
-      explain: 'His club\'s rating after its last match. Every player starts from his team: OpenElo rates teams from results, then adjusts for each player.' },
+      explain: `Rated ${Math.round(club.rating)} after its latest match.` },
     { key: 'selection', value: Math.round(selection), label: selection >= 40 ? 'Regular starter' : selection > -40 ? 'In and out of the side' : 'Mostly on the bench',
       explain: `He started ${starts} of his last ${p.window.length} matchday squads. ${selection >= 0 ? 'That is more' : 'That is less'} than ${club.name}'s ${p.position === 'Goalkeeper' ? 'standard for a first-choice keeper' : '16 most-used players play on average'}.` },
     { key: 'goals', value: Math.round(output), label: 'Goals and assists',
-      explain: `${goals} goals and ${assists} assists in his last ${p.output.length} squads, per 90 minutes, with 5 scoreless matches added so a few lucky minutes can't carry it.` },
+      explain: `${goals} ${goals === 1 ? 'goal' : 'goals'} and ${assists} ${assists === 1 ? 'assist' : 'assists'} in his last ${p.output.length} squads, ${((goals + assists) / (minutes / 90 || 1)).toFixed(2)} per 90 minutes.` },
     { key: 'national', value: Math.round(p.national), label: p.national ? `${p.nation} call-ups` : 'No national call-ups',
-      explain: p.national ? `Picked in ${p.nation}'s recent squads. Being selected by a strong national team adds points; not being picked never takes any away.` : 'Not picked for his national team recently. That never costs points; selection only adds.' },
+      explain: p.national ? `Called up by ${p.nation} recently.` : 'Not picked for his national team recently.' },
     { key: 'absence', value: -Math.round(p.absence), label: p.absence >= 1 ? 'Recent absence' : 'No recent absence',
-      explain: p.absence >= 1 ? 'Matches missed recently cost a little, recovered as he plays again.' : 'He has not missed matches recently.' },
+      explain: p.absence >= 1 ? 'Points taken off for matches he has missed recently, until he plays again.' : 'He has not missed matches recently.' },
   ];
 }
 
@@ -268,7 +268,7 @@ export function player(id) {
     rating: p.rating, asOf: w.asOf, formula: 'OpenElo beta 0.1',
     rank: { world: p.worldRank, worldOf: w.players.length, position: p.positionRank, positionOf: p.positionOf, club: p.clubRank, clubOf: p.club.squad.length },
     change: { lastMatch: p.matches[p.matches.length - 1].change, season: h[h.length - 1].rating - h[0].rating + p.matches[0].change },
-    parts: p.parts, history: h, matches: p.matches, moments: p.moments.slice(-4),
+    parts: p.parts, history: h, matches: p.matches, moments: p.moments.slice(-4), moves: [],
     neighbours: w.ranked.slice(Math.max(0, i - 3), i + 4).map((n) => ({ rank: n.worldRank, id: n.id, name: n.name, club: n.club.name, rating: n.rating })),
     rumours: p.rumours, price: p.price,
   };
@@ -314,20 +314,17 @@ export function leagues() {
   }).sort((a, b) => b.rating - a.rating) };
 }
 
+export const WEEK_POOL = 250;
 export function week() {
   const w = getWorld();
   const last = (p) => p.matches[p.matches.length - 1];
-  const played = w.players.filter((p) => last(p).listed);
+  const played = w.ranked.slice(0, WEEK_POOL).filter((p) => last(p).listed);   // only the highest rated players can be a riser or faller
   const byChange = played.slice().sort((a, b) => last(b).change - last(a).change);
   const row = (p) => ({ id: p.id, name: p.name, club: p.club.name, clubId: p.club.id, rating: p.rating, change: last(p).change, note: matchLine(p) });
-  const clubMoves = w.clubs.slice().sort((a, b) => Math.abs(b.matches.at(-1).change) - Math.abs(a.matches.at(-1).change));
   const star = byChange[0];
   return {
     asOf: w.asOf, mock: true, matchday: w.players[0].matches.length,
     risers: byChange.slice(0, 8).map(row), fallers: byChange.slice(-8).reverse().map(row),
-    top: w.ranked.slice(0, 10).map(row),
-    clubs: clubMoves.slice(0, 6).map((c) => ({ id: c.id, name: c.name, rating: Math.round(c.rating), change: c.matches.at(-1).change,
-      note: `${c.matches.at(-1).goalsFor}–${c.matches.at(-1).goalsAgainst} ${c.matches.at(-1).home ? 'vs' : 'at'} ${c.matches.at(-1).opponent}` })),
     story: { playerId: star.id, title: `${star.name} climbs ${last(star).change} in one match`,
       text: `${matchLine(star)}. He is now rated ${star.rating}, #${star.worldRank} in the world, ${star.rating - Math.round(star.club.rating) >= 0 ? `${star.rating - Math.round(star.club.rating)} above` : `${Math.round(star.club.rating) - star.rating} below`} ${star.club.name}.` },
   };
@@ -385,7 +382,8 @@ function held() {   // how many shares fans hold in each player, and the total E
   heldCache = { shares, totalWeight: total };
   return heldCache;
 }
-const dailyPayout = () => live ? live.payout : POOL.balance * POOL.drain;
+/* What the reader can change in the projection: pool balance, share of it paid each day, and a rating move for their own players. */
+const dailyPayout = (o = {}) => (o.balance == null && o.drain == null && live) ? live.payout : (o.balance ?? (live ? live.balance : POOL.balance)) * (o.drain ?? (live ? live.drain : POOL.drain));
 export const payoutPerShare = (rating, extraWeight = 0) => round2(dailyPayout() * weightOf(rating) / totalHeld(extraWeight) * 100) / 100;
 
 function marketOf(p) {
@@ -405,23 +403,25 @@ export function market() {
 }
 
 /* The pool and the next payout. `extraWeight` is the reader's own holdings' weight, added to everyone's. */
-export function pool(extraWeight = 0) {
+export function pool(extraWeight = 0, o = {}) {
   const now = new Date();
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return { ...POOL, payoutToday: round2(dailyPayout()), totalWeight: totalHeld(extraWeight), nextPayoutAt: live?.nextPayoutAt || next, mock: !live, ...(live ? { balance: live.balance, drain: live.drain } : {}) };
+  return { ...POOL, payoutToday: round2(dailyPayout(o)), totalWeight: totalHeld(extraWeight), nextPayoutAt: live?.nextPayoutAt || next, mock: !live, ...(live ? { balance: live.balance, drain: live.drain } : {}),
+    ...(o.balance != null ? { balance: o.balance } : {}), ...(o.drain != null ? { drain: o.drain } : {}) };
 }
 
 /* If ratings stay as they are: each position's next payout. The range is what one typical match
    (about ±14 rating points) would do to it. */
-export function projection(positions) {
+export function projection(positions, o = {}) {
   const w = getMarketWorld();
+  const shift = o.shift || 0;   // every rating of the reader's players moves by this many points
   const rows = Object.entries(positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ p: w.players.find((q) => q.id === id), ...x })).filter((x) => x.p);
-  const mine = rows.reduce((s, x) => s + x.shares * weightOf(x.p.rating), 0);
+  const mine = rows.reduce((s, x) => s + x.shares * weightOf(x.p.rating + shift), 0);
   const total = totalHeld(mine);
-  const per = (rating) => dailyPayout() * weightOf(rating) / total;
-  const out = rows.map((x) => ({ id: x.p.id, name: x.p.name, club: x.p.club.name, position: x.p.position, rating: x.p.rating, shares: x.shares,
-    next: round2(x.shares * per(x.p.rating)), low: round2(x.shares * per(x.p.rating - 14)), high: round2(x.shares * per(x.p.rating + 14)),
-    weightShare: x.shares * weightOf(x.p.rating) / total }));
+  const per = (rating) => dailyPayout(o) * weightOf(rating) / total;
+  const out = rows.map((x) => ({ id: x.p.id, name: x.p.name, club: x.p.club.name, position: x.p.position, rating: x.p.rating + shift, shares: x.shares,
+    next: round2(x.shares * per(x.p.rating + shift)), low: round2(x.shares * per(x.p.rating + shift - 14)), high: round2(x.shares * per(x.p.rating + shift + 14)),
+    weightShare: x.shares * weightOf(x.p.rating + shift) / total }));
   return { rows: out, next: round2(out.reduce((s, r) => s + r.next, 0)), low: round2(out.reduce((s, r) => s + r.low, 0)), high: round2(out.reduce((s, r) => s + r.high, 0)),
     weightShare: mine / total, myWeight: mine };
 }

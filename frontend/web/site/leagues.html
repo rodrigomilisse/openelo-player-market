@@ -52,7 +52,7 @@
 <script type="module">
   import { immersive, galaxyFormation, fieldFormation } from './scene.js';
   import { getLeagues } from './api.js';
-  import { shell, field, number, signed, direction, escape, clubUrl } from './site.js';
+  import { crest, shell, field, number, signed, direction, escape, clubUrl } from './site.js';
   shell();
   immersive({
     formations: [galaxyFormation(), galaxyFormation({ center: [0, 2, -8], radius: 12 }), fieldFormation()],
@@ -68,7 +68,7 @@
   field('strength').innerHTML = leagues.map((l, i) => `<li><span class="muted">${i + 1}</span><a href="#${l.id}">${escape(l.name)}<small class="muted"> ${escape(l.country)}</small></a>
     <span class="bar" style="width:${((l.rating - lo) / (hi - lo)) * 100}%" aria-hidden="true"></span><span class="v">${number.format(l.rating)}</span></li>`).join('');
   field('leagues').innerHTML = leagues.map((l) => `<section class="glass-panel league" id="${l.id}" style="margin-top:28px" aria-labelledby="h-${l.id}">
-    <div class="league-head"><h2 id="h-${l.id}">${escape(l.name)}</h2><p>Average club rating ${number.format(l.rating)}</p></div>
+    <div class="league-head"><h2 id="h-${l.id}">${crest(l.name, l.crest)}${escape(l.name)}</h2><p>Average club rating ${number.format(l.rating)}</p></div>
     <div class="table-wrap"><table><thead><tr><th class="num">#</th><th>Club</th><th class="num">OpenElo</th><th class="num">Last match</th><th class="num">Table</th><th class="num">Points</th><th class="num">Goal difference</th></tr></thead>
     <tbody>${l.clubs.map((c, i) => `<tr><td class="num muted">${i + 1}</td><td><a href="${clubUrl(c.id)}">${escape(c.name)}</a></td>
       <td class="num"><span class="e" style="color:var(--club)">${number.format(c.rating)}</span></td><td class="num ${direction(c.week)}">${signed(c.week)}</td>

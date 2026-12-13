@@ -231,8 +231,8 @@ export async function getQuote(id, side, amount) {
   return { side, shares: sold, unsold: left, received: credits(got), fees: credits(fees), average: sold ? credits(got) / sold : 0, fills, payoutDay: sold * payout };
 }
 
-export const getPool = async (extraWeight) => mock.pool(extraWeight);
-export const getProjection = async (positions) => mock.projection(positions);
+export const getPool = async (extraWeight, opts) => mock.pool(extraWeight, opts);
+export const getProjection = async (positions, opts) => mock.projection(positions, opts);
 export const FEES = mock.FEES;
 export const marketBackend = marketLive;
 
@@ -366,21 +366,6 @@ export async function signOut() {
   userId = await newPlayUser();   // a fresh practice account; the signed-in one is waiting behind its password
   await refreshAccount();
   return getAuth();
-}
-
-/* Preview only: pay the next daily dividend now, as if the day had ended. Payouts need dividend-service
-   (ADR-0020), so with a market backend there is nothing to pay yet. */
-export function simulatePayout() {
-  if (marketLive) return { paid: 0, rows: [] };
-  const w = wallet();
-  const pr = mock.projection(w.positions);
-  if (!pr.next) return { paid: 0, rows: [] };
-  w.credits = Math.round((w.credits + pr.next) * 100) / 100;
-  w.dividends = Math.round((w.dividends + pr.next) * 100) / 100;
-  for (const r of pr.rows) { const pos = w.positions[r.id]; pos.dividends = Math.round(((pos.dividends || 0) + r.next) * 100) / 100; }
-  w.history.unshift({ at: Date.now(), kind: 'dividend', credits: pr.next, rows: pr.rows.map((r) => ({ id: r.id, name: r.name, credits: r.next })) });
-  saveWallet(w);
-  return { paid: pr.next, rows: pr.rows };
 }
 
 /* Limit orders: { id, playerId, name, side, shares, limit, at }. With a backend they go on the real book and
