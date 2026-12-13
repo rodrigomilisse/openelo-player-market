@@ -3,7 +3,7 @@ import { Back } from '../components/Back';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
-import { getBook, getClubs, getPlayer, getPool, getQuote, marketOf } from '../lib/data';
+import { getBook, getClubs, getPlayer, getPool, getQuote, marketIsReal, marketOf, refreshData } from '../lib/data';
 import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { href } from '../lib/router';
@@ -81,7 +81,15 @@ function Ticket({ p, book, price, onDone }: { p: any; book: any; price: number; 
   const [count, setCount] = useState('5');
   const [limit, setLimit] = useState(money(toCents(price - 0.05)));
   const creditsIn = Number.parseFloat(amount.replace(/,/g, '')), n = Number.parseInt(count, 10), lim = Number.parseFloat(limit);
-  const q = useMemo(() => kind === 'limit' ? null : side === 'buy' ? (creditsIn > 0 ? getQuote(p.id, 'buy', creditsIn) : null) : (n > 0 ? getQuote(p.id, 'sell', Math.min(n, held)) : null), [kind, side, creditsIn, n, held, p.id]);
+  const [q, setQ] = useState<any>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      const want = kind === 'limit' ? null : side === 'buy' ? (creditsIn > 0 ? getQuote(p.id, 'buy', creditsIn) : null) : (n > 0 ? getQuote(p.id, 'sell', Math.min(n, held)) : null);
+      Promise.resolve(want).then((r) => { if (live) setQ(r); }).catch(() => { if (live) setQ(null); });
+    }, 150);
+    return () => { live = false; clearTimeout(t); };
+  }, [kind, side, creditsIn, n, held, p.id]);
   let err = '';
   if (kind === 'now' && side === 'buy') { if (!(creditsIn > 0)) err = 'Enter how many credits to spend.'; else if (toCents(creditsIn) > w.cents) err = `That’s more than your ${credits(w.cents / 100)} credits. Lower the amount or choose Max.`; else if (q && q.shares === 0) err = `That buys less than one share. The cheapest is ${credits(book.asks[0]?.price ?? book.newShare)}.`; }
   if (side === 'sell' && held === 0) err = `You don’t hold any shares in ${p.shortName} yet.`;
@@ -90,13 +98,15 @@ function Ticket({ p, book, price, onDone }: { p: any; book: any; price: number; 
   if (kind === 'limit' && !err && !(lim > 0)) err = 'Enter the price you’re willing to pay or accept.';
   if (kind === 'limit' && !err && side === 'buy' && toCents(lim * n * 1.05) > w.cents) err = 'That order could cost more than your credits.';
   const fans = q?.fills.filter((f: any) => f.from === 'fans') ?? [], fanN = fans.reduce((s: number, f: any) => s + f.shares, 0), fanAvg = fanN ? fans.reduce((s: number, f: any) => s + f.shares * f.price, 0) / fanN : 0, minted = q?.fills.find((f: any) => f.from === 'new');
-  const confirm = () => {
+  const confirm = async () => {
     if (err) return;
-    if (kind === 'limit') { const filled = placeOrder({ playerId: p.id, name: p.name, side, shares: n, limit: lim }); toast(filled.length ? `Your order filled at ${credits(filled[0].price)}.` : `Order placed: ${side} ${fmtShares(n)} at ${credits(lim)} or ${side === 'buy' ? 'less' : 'more'}. It waits in Portfolio until it fills.`); onDone?.(); return; }
+    try {
+    if (kind === 'limit') { const filled = await placeOrder({ playerId: p.id, name: p.name, side, shares: n, limit: lim }); toast(filled.length ? `Your order filled at ${credits(filled[0].price)}.` : `Order placed: ${side} ${fmtShares(n)} at ${credits(lim)} or ${side === 'buy' ? 'less' : 'more'}. It waits in Portfolio until it fills.`); await refreshData(); onDone?.(); return; }
     if (!q) return;
-    if (q.side === 'buy') { recordTrade(p.id, p.name, 'buy', q.shares, toCents(q.spent)); toast(`Bought ${fmtShares(q.shares)} of ${p.name} for ${credits(q.spent)} credits.`); }
-    else { recordTrade(p.id, p.name, 'sell', q.shares, toCents(q.received)); toast(`Sold ${fmtShares(q.shares)} of ${p.name} for ${credits(q.received)} credits.`); }
-    checkOrders(); onDone?.();
+    if (q.side === 'buy') { await recordTrade(p.id, p.name, q); toast(`Bought ${fmtShares(q.shares)} of ${p.name} for ${credits(q.spent)} credits.`); }
+    else { await recordTrade(p.id, p.name, q); toast(`Sold ${fmtShares(q.shares)} of ${p.name} for ${credits(q.received)} credits.`); }
+    await checkOrders(); await refreshData(); onDone?.();
+    } catch { toast('That did not go through. Nothing was changed; check your credits and try again.'); }
   };
   const quick = side === 'buy' && kind === 'now' ? [['50', '50.00'], ['100', '100.00'], ['250', '250.00'], ['Max', money(w.cents).replace(/,/g, '')]] : [['1', '1'], ['5', '5'], ['10', '10'], [side === 'sell' ? 'All' : '25', side === 'sell' ? String(held) : '25']];
   const cur = side === 'buy' && kind === 'now' ? amount : count;
@@ -136,7 +146,7 @@ export function Player({ id }: { id: string }) {
   const [sheet, setSheet] = useState(false);
   const [allMatches, setAll] = useState(false);
   if (!p) return <div className="page narrow"><h1>We couldn’t find that player</h1><p className="muted">The link may be out of date. <a className="link" href={href.rankings}>Browse the rankings</a> or search by name.</p></div>;
-  const dates = p.history.map((h: any) => h.date), prices = p.price.map((x: any) => x.price);
+  const dates = p.history.map((h: any) => h.date), prices = alignPrices(dates, p.price);
   const k = at ?? dates.length - 1, live = at === null;
   const pos = w.positions[id]; const watching = w.watch.includes(id);
   const pool = getPool(); const myPayout = pos?.shares ? pos.shares * book.payoutDay : 0;
@@ -187,7 +197,7 @@ export function Player({ id }: { id: string }) {
         </section>
         <section className="half share" aria-labelledby="t-share">
           <div>
-            <h2 className="lab" id="t-share">{live ? 'The share, live price' : `Price on ${dayYear(dates[k])}`} <span className="mocknote">Simulated</span></h2>
+            <h2 className="lab" id="t-share">{live ? 'The share, live price' : `Price on ${dayYear(dates[k])}`} {!marketIsReal && <span className="mocknote">Simulated</span>}</h2>
             <span className="big"><Live value={live ? price : prices[k]} /></span>
             <p className="small muted" style={{ marginTop: 8 }}><Change v={live ? price - prices[prices.length - 2] : prices[k] - prices[Math.max(0, k - 1)]} fmt={(v) => signedCredits(v)} suffix={live ? ' this week' : ' that week'} />. New shares cost {credits(book.newShare)}. {mk?.holders ?? book.holders} fans hold him.</p>
           </div>
@@ -215,4 +225,11 @@ export function Player({ id }: { id: string }) {
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`Trade ${p.name}`}><Ticket p={p} book={book} price={price} onDone={() => { setSheet(false); setSide('share'); setTimeout(() => document.getElementById('pos-t')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); }} /></Sheet>
     </div>
   );
+}
+
+/* The price series (a few trades) and the rating history (every match) have different dates: carry the last price forward onto each match date. */
+function alignPrices(dates: string[], price: { date: string; price: number }[]): number[] {
+  if (price.length === dates.length) return price.map((x) => x.price);
+  let j = 0, cur = price[0]?.price ?? 0;
+  return dates.map((d) => { while (j < price.length && price[j].date <= d) { cur = price[j].price; j += 1; } return cur; });
 }

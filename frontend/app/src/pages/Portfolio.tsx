@@ -25,7 +25,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const [params, setParams] = useState<Required<PayoutParams>>(base);
   const changed = params.balance !== base.balance || params.drain !== base.drain || params.shift !== 0;
   const [q, setQ] = useState(''); const [sort, setSort] = useState<'payout' | 'value' | 'gain' | 'shares' | 'name'>('payout');
-  useEffect(() => { const f = checkOrders(); if (f.length) toast(`${f.length === 1 ? 'An order' : `${f.length} orders`} filled while you were away.`); }, [toast]);
+  useEffect(() => { checkOrders().then((f) => { if (f.length) toast(`${f.length === 1 ? 'An order' : `${f.length} orders`} filled while you were away.`); }); }, [toast]);
   useEffect(() => { if (focus === 'dividends') setTimeout(goDividends, 50); }, [focus]);
   const rows = Object.entries(w.positions).filter(([, p]) => p.shares > 0).map(([id, p]) => { const m = marketOf(id); return { id, ...p, m, value: p.shares * toCents(m?.price ?? 0) }; }).sort((a, b) => b.value - a.value);
   const value = rows.reduce((s, r) => s + r.value, 0), cost = rows.reduce((s, r) => s + r.costCents, 0);
@@ -40,7 +40,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
   return (
     <div className="page">
-      <div className="head"><div><h1>Your portfolio</h1><p className="sub">Play credits kept in this browser. Prices, payouts and fees are illustrative. <span className="mocknote">Mock data</span></p></div></div>
+      <div className="head"><div><h1>Your portfolio</h1><p className="sub">Play credits on a test market, with no real value.</p></div></div>
 
       {intro && (
         <section className="panel intro" aria-labelledby="intro-t">
@@ -117,7 +117,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
 
       <section className="section" id="dividends" aria-labelledby="div-t" style={{ scrollMarginTop: 80 }}>
         <h2 id="div-t">Dividends</h2>
-        <p className="intro">One pool pays the whole market. Each day a small share of it goes out, split by every held share’s rating weight. <span className="mocknote">Mock model</span> Pool size, drain and payouts are illustrative; the real rules are still being set.</p>
+        <p className="intro">One pool pays the whole market. Each day a small share of it goes out, split by every held share’s rating weight. Payouts come once a day, at midnight UTC, from the fees traders pay.</p>
         <dl className="facts pool">
           <div><dt>Credits in the pool</dt><dd>{credits(pool.balance)}</dd></div>
           <div><dt>Of the pool paid out each day</dt><dd>{pct(pool.drain, 2)}</dd></div>

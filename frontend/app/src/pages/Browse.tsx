@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Chart } from '../components/Chart';
 import { Change, Crest, Segmented, Sheet } from '../components/ui';
 import { Back } from '../components/Back';
-import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, supportsInactive } from '../lib/data';
+import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, loadInactive, supportsInactive } from '../lib/data';
 import { credits, day, int, MINUS, ordinal, signedInt } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { href, navigate, rankingsHash, slug } from '../lib/router';
@@ -55,7 +55,7 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
   const [watched, setWatched] = useState(preset === 'watching' || !!params.watched); const [mine, setMine] = useState(!!params.mine); const [inactive, setInactive] = useState(supportsInactive && !!params.inactive); const [limit, setLimit] = useState(60);
   // keep the view in the address, so it can be linked (replaceState: no history entry, no scroll)
   useEffect(() => { if (preset) return; const h = rankingsHash({ by: what === 'players' ? '' : what, sort: sort === 'rating' ? '' : sort, q: slug(q), league, club, pos: slug(pos), age, watched, mine, inactive }); if (h !== location.hash) history.replaceState(history.state, '', h); }, [preset, what, sort, q, league, club, pos, age, watched, mine, inactive]);
-  const R = useMemo(() => getRankings(), []); const M = useMemo(() => new Map(getMarket().players.map((m: any) => [m.id, m])), []);
+  const R = useMemo(() => getRankings(), [inactive]); const M = useMemo(() => new Map(getMarket().players.map((m: any) => [m.id, m])), []);
   const players = useMemo(() => R.players.map((p: any) => { const m: any = M.get(p.id); return { ...p, price: m?.price ?? 0, priceWeek: m?.week ?? 0, payoutDay: m?.payoutDay ?? 0, spark: m?.spark ?? [0, 0] }; }), [R, M]);
   const clubsAll = useMemo(() => getClubs(), []); const L = useMemo(() => getLeagues(), []);
   const leagues = [...new Map(players.map((p: any) => [p.leagueId, p.league])).entries()] as [string, string][];
@@ -76,7 +76,7 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
     <label className="sr" htmlFor={`f-a-${k}`}>Age</label><select id={`f-a-${k}`} value={age} onChange={(e) => setAge(e.target.value)}><option value="">All ages</option><option value="u21">21 and under</option><option value="22-27">22 to 27</option><option value="28">28 and over</option></select>
     <label className="check"><input type="checkbox" checked={watched} onChange={(e) => setWatched(e.target.checked)} />Watched only</label>
     <label className="check"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />I hold</label>
-    <label className="check" title="No match in the last 365 days. Unranked, and they earn no dividend."><input type="checkbox" checked={inactive} disabled={!supportsInactive} onChange={(e) => setInactive(e.target.checked)} />Inactive players{!supportsInactive && <span className="tiny faint">&nbsp;(with live ratings)</span>}</label>
+    <label className="check" title="No match in the last 365 days. Unranked, and they earn no dividend."><input type="checkbox" checked={inactive} disabled={!supportsInactive} onChange={async (e) => { const on = e.target.checked; if (on) await loadInactive(); setInactive(on); }} />Inactive players{!supportsInactive && <span className="tiny faint">&nbsp;(with live ratings)</span>}</label>
     {active > 0 && k === 'd' && <button type="button" className="link small" onClick={clear}>Clear filters</button>}
   </>);
   return (

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { search } from '../lib/data';
 import { int } from '../lib/format';
@@ -37,7 +37,7 @@ function MoreMenu({ onClose, theme, setTheme, inSheet = false }: { onClose: () =
       {MORE.map(([h, l]) => <a key={h} href={h} role="menuitem" onClick={onClose}>{l}</a>)}
       <hr />
       <button type="button" role="menuitem" onClick={() => setTheme(next)}>Theme: {theme === 'system' ? 'follows your device' : theme}</button>
-      <button type="button" role="menuitem" onClick={() => { reset(); toast('Play credits reset to 1,000.00. Holdings and orders cleared.'); onClose(); }}>Reset play credits</button>
+      <button type="button" role="menuitem" onClick={() => { reset().then(() => toast('Play credits reset to 1,000.00. Holdings and orders cleared.')); onClose(); }}>Reset play credits</button>
     </div>
   );
 }
@@ -83,7 +83,8 @@ export function PhoneTabs({ route, theme, setTheme }: { route: Route; theme: The
 
 export function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState(''); const [sel, setSel] = useState(0); const input = useRef<HTMLInputElement>(null);
-  const hits = search(q.trim() || 'a', 8);
+  const [hits, setHits] = useState<any[]>([]);
+  useEffect(() => { let live = true; search(q.trim() || 'a', 8).then((h) => { if (live) setHits(h); }).catch(() => { if (live) setHits([]); }); return () => { live = false; }; }, [q]);
   useEffect(() => { if (open) { setQ(''); setSel(0); setTimeout(() => input.current?.focus()); } }, [open]);
   useEffect(() => setSel(0), [q]);
   const go = (h: any) => { location.hash = h.kind === 'player' ? href.player(h.id) : href.club(h.id); onClose(); };
@@ -109,12 +110,9 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 export function Footer() {
-  const toast = useToast(); const [email, setEmail] = useState('');
-  const join = (e: FormEvent) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) { toast('That email address looks incomplete. Check it and try again.'); return; } setEmail(''); toast('You’re on the list. This preview keeps it in your browser only, until the waitlist opens.'); };
   return (
     <footer className="foot">
-      <div className="about"><b className="mark" style={{ color: 'var(--ink)' }}>OpenElo</b><p>Open player ratings from match results and minutes played. Every player, club and price here is fictional, and trading uses play credits.</p><nav aria-label="About"><a className="link" href={href.about}>How it works</a><a className="link" href={href.about}>Terms and privacy</a></nav></div>
-      <form onSubmit={join} aria-label="Join the waitlist"><label htmlFor="wl" className="small">Hear when the market opens</label><span className="wl"><input id="wl" type="text" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button className="btn primary press" type="submit">Join</button></span></form>
+      <div className="about"><b className="mark" style={{ color: 'var(--ink)' }}>OpenElo</b><p>Open player ratings from match results and minutes played. These are research ratings, not published ones, and trading uses play credits with no value.</p><nav aria-label="About"><a className="link" href={href.about}>How it works</a><a className="link" href={href.about}>Terms and privacy</a></nav></div>
     </footer>
   );
 }
