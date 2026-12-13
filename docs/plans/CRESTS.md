@@ -11,3 +11,5 @@ Left to do:
   Wikimedia Commons SVGs, or files supplied by the owner) and a licence check: crests are trademarks.
 - Matching is by club name, first search hit, so a few may be wrong clubs. Spot-check before launch.
 - Better long-term: put a `crest` URL on each club in rating-service so no name matching is needed.
+
+Update: top 25 clubs have crests except RB Leipzig (no file found). Leagues with a logo: Premier League, Bundesliga, Laliga, Serie A, Ligue 1, Super Lig, Eredivisie, Scottish Premiership (missing: Premier Liga RU, Jupiler Pro League, Liga Portugal). Wikipedia-hosted logos are non-free: licence check before launch.
