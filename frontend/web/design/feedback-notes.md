@@ -77,3 +77,23 @@ tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
   address, because the market opens per country. Both emails need a sender service behind
   the endpoint (Buttondown, Formspree plus a mailer, or a Supabase function). Add the
   requirement to `CONNECT.md` and `FEATURES.md` when it is built.
+
+## Portfolio page (market)
+
+### A. "Simulate the next payout" should be a live projection, not a button
+
+- **Today:** `portfolio.html` (line ~73) and `frontend/app/src/pages/Portfolio.tsx`
+  (line ~56) have a "Simulate the next payout" button that pays out play money once. The
+  dividends page also tells people to go press it.
+- **Wanted:** no button. The projection of the next payout is **always shown** on the
+  portfolio page, and the reader can **edit its parameters** (for example the pool size or
+  match results) to see how the payout changes.
+- **Asset list:** show the player's holdings as a **list ordered by the payout each gives
+  you**, with filters and sort options like the Rankings page (reorder by any column).
+- **Effect:** changing the parameters changes the projected payout, per asset and in total.
+- **Open questions:**
+  - Which parameters are editable.
+  - Whether the list covers only shares you hold, or every player with "what it would pay
+    if I bought".
+  - What replaces the empty-state text "Use Simulate the next payout above" (portfolio and
+    dividends pages).
