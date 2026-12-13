@@ -116,3 +116,24 @@ tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
     world (the mock world is fictional, so it needs placeholder crests).
   - **Style.** Small, single-tone or tinted in the page colour, so it fits the night
     stadium look rather than a row of full-colour badges.
+
+## This week page
+
+### C. Risers and fallers: top 250 players only; drop the top ten and clubs
+
+- **Wanted:**
+  - "Biggest risers" and "Biggest fallers" consider **only the top 250 rated players**, so
+    the lists are not filled by little-known players with big swings.
+  - The page has **no "The top ten"** section and **no "Clubs that moved"** section. The
+    full rankings and leagues stay reachable from the main navigation.
+- **Where it is today:**
+  - Site: `frontend/web/site/index.html` has Biggest risers, Biggest fallers, **The top
+    ten** (line ~62) and **Clubs that moved** (line ~66), fed by `getWeek()` (`w.top`,
+    `w.clubs`).
+  - Alternative app (`frontend/app`, `Browse.tsx`, `Week()`): risers and fallers with a
+    Players / Clubs dropdown. The dropdown that switches to clubs should go too, for the same reason,
+    and so should the "highest rated are in Rankings" pointer if it only existed to make up
+    for the missing top ten.
+- **Where to cut:** the top-250 filter belongs in the data (`week.json`, built in
+  `pipeline/export.py` and in the mock's `week()`), not in the page, so the page stays a
+  plain list. The cut should be by rating rank at the time of the export.
