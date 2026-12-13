@@ -16,3 +16,33 @@ Seen on Kane, Tottenham to Bayern Munich (2023).
 - **Labels:** name **both** clubs at the top of the chart, one on each side of the transfer
   marker: **Tottenham** (left) and **Bayern Munich** (right).
 - **Scope:** applies to any player who changes club inside the chart window, not only Kane.
+
+## Player page: "Anyone can check this number" breakdown
+
+### 2. Descriptions leak design decisions instead of describing the calculation
+
+- **Problem:** the part descriptions explain *why the formula was built that way*
+  (ADR speech) instead of *what was counted*. Examples from the Kane page:
+  - "5 scoreless matches are added so a few lucky minutes can't carry it" (a smoothing
+    constant and its rationale)
+  - "not being picked never takes any away" (a design guarantee)
+  - "starts from 70% of the distance between his club and the average club (1,600)" (a tuning
+    parameter)
+- **Wanted:** each line just describes what the number is made of ("41 goals and assists in
+  his last 50 matches, 0.99 per 90"). Anyone who wants the exact formula, constants and
+  reasons goes to the formula page (`how.html`). The player page stays descriptive.
+- **Scope:** audit the whole project for the same pattern and rewrite the descriptions.
+
+Audit findings so far (read-only, nothing changed). Same wording appears in three places,
+so a fix must touch all of them:
+
+| Where | Lines with leaked rationale |
+|---|---|
+| `frontend/web/site/mock.js` (~207 to 218, `explain`) | goals ("5 scoreless matches added so a few lucky minutes can't carry it"), national ("never takes any away", "never costs points; selection only adds"), club ("Every player starts from his team: OpenElo rates teams from results, then adjusts"), absence ("recovered as he plays again") |
+| `pipeline/export.py` (~159 to 168, `explain`) | same strings as above: this is what the real site will show, so it must be fixed here too |
+| `frontend/web/site/how.html` (~61 to 63) | same "5 scoreless matches" and "never takes any away" wording. The formula page may keep the constants but should state them as facts, not as justifications |
+
+Not yet audited: the 70% / 1,600 club-start line (built somewhere in the player page or
+export), other pages (`compare.html`, `trade.html`, `dividends.html`, `index.html`) and
+tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
+("never", "so a few", "can't carry") found nothing in those, but they were not read line by line.
