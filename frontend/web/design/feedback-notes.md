@@ -46,3 +46,13 @@ Not yet audited: the 70% / 1,600 club-start line (built somewhere in the player 
 export), other pages (`compare.html`, `trade.html`, `dividends.html`, `index.html`) and
 tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
 ("never", "so a few", "can't carry") found nothing in those, but they were not read line by line.
+
+## Player page: section order
+
+### 3. "If he moved" card should sit lower
+
+- **Wanted:** on the player page, move the "If he moved" card (`player.html`,
+  `#transfer-title`) further down the page, "like it is in the new page".
+- **Open question:** which page "the new page" is. Not clear yet, so no target position is
+  recorded. Current order: hero, rating stage, season chart, **If he moved**, market price,
+  What moved him, Anyone can check this number, rankings neighbours.
