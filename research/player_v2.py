@@ -88,6 +88,11 @@ class Variant:
     minutes_strength: bool = False    # credit each match at the strength of the club where it was earned
     strength_d: float = 400.0         # the credit doubles every strength_d points of that club's rating
     strength_r0: float = 2000.0
+    strength_relative: bool = False
+    nt_skip_injured: bool = False
+    weighted_reference: bool = False
+    per_match_reference: bool = False
+    nt_window_injury: bool = False   # in an international window, matches after one he played and then left the squad count as injury  # reference = the top players' share in that same match (missed matches drop out of both sides)  # squad reference weighted by the same match weights as the player's share     # a national match he missed while out of every club squad (±14 days) is left out, not counted as 0   # factor against his current club's rating instead of strength_r0
     goal_scaling: str = ""            # tokens joined by +: club (his club's rating), opp (the opposition's), comp (competition weight)
     goal_d: float = 400.0
     goal_r0: float = 2000.0
@@ -138,6 +143,10 @@ class Context:
         self.team_matches = pd.DataFrame(rows, columns=["game_id", "team_id", "day", "rating", "swing", "surprise",
                                                         "spread", "length", "expected", "team_gd", "importance", "opp_rating"]).sort_values(["day", "game_id"])
         self.by_team = {t: g.reset_index(drop=True) for t, g in self.team_matches.groupby("team_id")}
+        # the same schedules as plain arrays and row tuples, so series() slices them without pandas
+        self.team_days = {t: g.day.to_numpy() for t, g in self.by_team.items()}
+        self.team_level = {t: (g.rating + g.swing).to_numpy() for t, g in self.by_team.items()}
+        self.team_rows = {t: list(g.itertuples()) for t, g in self.by_team.items()}
         self.length = dict(zip(self.team_matches.game_id, self.team_matches.length))
         self.day = dict(zip(self.team_matches.game_id, self.team_matches.day))
         lineups = store.lineups()
@@ -171,6 +180,9 @@ class Context:
         self.ga_rate = ((per_pos.goals + per_pos.assists) / (per_pos.minutes / 90)).to_dict()
         self.ga_rate_all = float((apps.goals.sum() + apps.assists.sum()) / (apps.minutes.sum() / 90))
         self.squad_mean = {}
+        self._listing_cache = {}
+        self._listing_frames = {}
+        self._listing_columns = {}
         self.nation_days = {}
         self.national_call_ups = self.call_ups(appearances, lineups)
 
@@ -286,6 +298,50 @@ class Context:
         before = schedule[schedule.day < day]
         return float(before.rating.iloc[-1] + before.swing.iloc[-1]) if len(before) else None
 
+    def match_reference_at(self, team: int, day: int, top: int, rule: str, credit: float) -> float:
+        """The share of the club's `top` most-used players (365 days before) in the match on `day`."""
+        cache = self.__dict__.setdefault("_mref", {})
+        key = (team, day, top, rule, credit)
+        if key in cache:
+            return cache[key]
+        group = self.played_for(rule, credit).get(team)
+        if group is None:
+            cache[key] = 0.4; return 0.4
+        g = group[(group.day >= day - 365) & (group.day < day)]
+        best = g.groupby("player_id").share.sum().nlargest(top or 10 ** 6).index
+        if len(best) == 0:
+            cache[key] = 0.4; return 0.4
+        today = group[(group.day == day) & group.player_id.isin(best)]
+        value = float(today.share.sum()) / len(best)
+        cache[key] = value
+        return value
+
+    def weighted_squad_mean_at(self, team: int, day: int, top: int, rule: str, credit: float, big_game: bool, power: float) -> float:
+        """The squad reference with each match weighted like the player's share: importance ** power,
+        × 2 (1 − expected) with big_game. The `top` players by share over the 365 days before `day`."""
+        cache = self.__dict__.setdefault("_wref", {})
+        key = (team, day, top, rule, credit, big_game, power)
+        if key in cache:
+            return cache[key]
+        group = self.played_for(rule, credit).get(team)
+        sched = self.by_team.get(team)
+        if group is None or sched is None:
+            cache[key] = 0.4; return 0.4
+        m = sched[(sched.day >= day - 365) & (sched.day < day)]
+        if m.empty:
+            cache[key] = 0.4; return 0.4
+        w = m.importance.to_numpy() ** power if "importance" in m else np.ones(len(m))
+        if big_game:
+            w = w * 2.0 * (1.0 - m.expected.to_numpy())
+        wd = dict(zip(m.day, w))
+        g = group[(group.day >= day - 365) & (group.day < day)]
+        best = g.groupby("player_id").share.sum().nlargest(top or 10 ** 6).index
+        g = g[g.player_id.isin(best)]
+        num = float((g.share * g.day.map(wd).fillna(0)).sum())
+        value = num / (len(best) * float(sum(wd.values()))) if len(best) else 0.4
+        cache[key] = value
+        return value
+
     def squad_mean_at(self, team: int, day: int, top: int = 0, rule: str = "minutes", credit: float = 0.0) -> float:
         key = (team, top, rule, credit if rule == "starter_fixed" else 0.0)
         if key not in self.squad_mean:
@@ -296,10 +352,35 @@ class Context:
 
     def listings(self, player: int, fill: bool) -> pd.DataFrame:
         """Every club match the player was listed for: minutes (filled for starters
-        without minutes when `fill`), and whether he started or sat on the bench."""
-        apps = self.appearances[self.appearances.player_id == player][["game_id", "team_id", "minutes", "goals", "assists"]]
-        lins = self.lineups[self.lineups.player_id == player][["game_id", "team_id", "starter"]]
-        rows = apps.merge(lins, on=["game_id", "team_id"], how="outer")
+        without minutes when `fill`), and whether he started or sat on the bench.
+        Built once for all players (one vectorised pass) and looked up per player."""
+        frames = self._listing_frames.get(fill)
+        if frames is None:
+            rows = self._listing_rows(fill)
+            frames = self._listing_frames[fill] = {p: g for p, g in rows.groupby("player_id", sort=False)}
+        return frames.get(player, self._listing_rows(fill).iloc[:0])
+
+    LISTING_COLUMNS = ("game_id", "team_id", "minutes", "goals", "assists", "starter", "length",
+                       "minutes_on", "goals_for", "goals_against", "team_gd", "day")
+
+    def listing_columns(self, player: int, fill: bool):
+        """The same rows as `listings`, as plain lists in LISTING_COLUMNS order (None if he has none)."""
+        if fill not in self._listing_columns:
+            rows = self._listing_rows(fill)
+            ids = rows.player_id.to_numpy()
+            edges = np.flatnonzero(ids[1:] != ids[:-1]) + 1
+            starts, ends = np.concatenate(([0], edges)), np.concatenate((edges, [len(ids)]))
+            columns = [rows[name].tolist() for name in self.LISTING_COLUMNS]
+            self._listing_columns[fill] = {
+                int(ids[a]): tuple(c[a:b] for c in columns) for a, b in zip(starts.tolist(), ends.tolist())} if len(ids) else {}
+        return self._listing_columns[fill].get(player)
+
+    def _listing_rows(self, fill: bool) -> pd.DataFrame:
+        if fill in self._listing_cache:
+            return self._listing_cache[fill]
+        apps = self.appearances[["game_id", "player_id", "team_id", "minutes", "goals", "assists"]]
+        lins = self.lineups[["game_id", "player_id", "team_id", "starter"]]
+        rows = apps.merge(lins, on=["game_id", "player_id", "team_id"], how="outer")
         rows["day"] = rows.game_id.map(self.day)
         rows = rows.dropna(subset=["day"])
         rows["length"] = rows.game_id.map(self.length)
@@ -311,10 +392,11 @@ class Context:
         rows["goals"] = rows.goals.fillna(0)
         rows["assists"] = rows.assists.fillna(0)
         rows["starter"] = rows.starter.fillna(-1)  # no line-up: unknown, minutes decide
-        on = self.onpitch[self.onpitch.player_id == player][["game_id", "minutes_on", "goals_for", "goals_against"]]
-        rows = rows.merge(on, on="game_id", how="left")
+        on = self.onpitch[["game_id", "player_id", "minutes_on", "goals_for", "goals_against"]]
+        rows = rows.merge(on, on=["game_id", "player_id"], how="left")
         rows["team_gd"] = [self.team_gd.get((g, t), 0) for g, t in zip(rows.game_id, rows.team_id)]
-        return rows.sort_values(["day", "game_id"])
+        self._listing_cache[fill] = rows.sort_values(["player_id", "day", "game_id"], kind="stable")
+        return self._listing_cache[fill]
 
 
 # K by kind of international (World Football Elo style), set by hand.
@@ -387,12 +469,16 @@ def tournament_elo(games: pd.DataFrame) -> dict:
 
 def stints(listings: pd.DataFrame) -> list[tuple[int, int, int]]:
     """(team, first day, last day) for each consecutive run at one club."""
+    return stints_of(listings.team_id.tolist(), listings.day.tolist())
+
+
+def stints_of(teams: list, days: list) -> list[tuple[int, int, int]]:
     runs = []
-    for row in listings.itertuples():
-        if runs and runs[-1][0] == row.team_id:
-            runs[-1][2] = int(row.day)
+    for team_id, day in zip(teams, days):
+        if runs and runs[-1][0] == team_id:
+            runs[-1][2] = int(day)
         else:
-            runs.append([int(row.team_id), int(row.day), int(row.day)])
+            runs.append([int(team_id), int(day), int(day)])
     return [tuple(r) for r in runs]
 
 
@@ -409,12 +495,14 @@ class Player:
         self.output_window = deque(maxlen=variant.window)
         self.q_window = deque(maxlen=variant.window)
         self.f_window = deque(maxlen=variant.window)
+        self.r_window = deque(maxlen=variant.window)
         self.g_factors = deque(maxlen=max(variant.output_per_team_match, 1))
         self.weights = deque(maxlen=variant.window)
         self.onpitch_window = deque(maxlen=variant.window)
         self.team = None
         self.last_played = None
         self.last_listed = None
+        self.club_days = []
         self.last_offset_day = None
 
     def rating(self) -> float:
@@ -451,7 +539,16 @@ class Player:
             self.team_window.append((goals * f, assists * f) if listed else (0.0, 0.0))
         if listed and self.v.output != "none":
             importance = getattr(row, "importance", 1.0) if self.v.match_importance else 1.0
-            self.output_window.append((minutes * importance, goals * importance, assists * importance))
+            gf = 1.0                                  # per-90 mode: goals and assists scaled by where they were scored
+            if self.v.goal_scaling and not self.v.output_per_team_match:
+                kinds = self.v.goal_scaling.split("+")
+                if "club" in kinds:
+                    gf *= 2.0 ** ((row.rating - self.v.goal_r0) / self.v.goal_d)
+                if "opp" in kinds:
+                    gf *= 2.0 ** ((row.opp_rating - self.v.goal_r0) / self.v.goal_d)
+                if "comp" in kinds:
+                    gf *= getattr(row, "importance", 1.0) ** self.v.goal_comp_power
+            self.output_window.append((minutes * importance, goals * importance * gf, assists * importance * gf))
         share = self.share_of(min(minutes, row.length) / row.length, started, minutes > 0)
         if self.level is None:
             self.level = row.rating - DEBUTANT_OFFSET
@@ -460,10 +557,10 @@ class Player:
         self.team = row.team_id
         if not self.v.absence:
             self.apply_decay(row.day)
-        usual = np.mean(self.window) if self.window else share
         if self.v.direct:
             self.level = self.v.team_anchor + self.v.team_weight * (row.rating + row.swing - self.v.team_anchor)
         elif self.v.split:
+            usual = np.mean(self.window) if self.window else share
             self.level += row.swing + LEVEL_RATE * share * (row.rating - self.level)
             if self.v.weighted:
                 self.weighted_evidence(row, share - usual)
@@ -499,10 +596,13 @@ class Player:
             if self.v.match_importance:
                 weight *= getattr(row, "importance", 1.0) ** self.v.importance_power
             self.weights.append(weight)
+            if self.v.minutes_strength and ref is not None:
+                self.r_window.append((share - ref, row.rating, weight))
         if share > 0:
             self.last_played = row.day
         if listed:
             self.last_listed = row.day
+            self.club_days.append(row.day)
 
     def weighted_evidence(self, row, deviation: float) -> None:
         """A Kalman step on the team's surprise: his deviation from his usual share
@@ -645,7 +745,41 @@ class Player:
             return 0.0
         mine = {c[0]: c for c in calls if c[5] == nation and c[0] >= window[0]}
         total = 0.0
+        counted = len(window)
+        cd = set(self.club_days) if self.v.nt_skip_injured else None
+        sched = context.by_team.get(self.team) if cd is not None else None
+        sdays = sched.day.to_numpy() if sched is not None else np.array([])
+        window_injured = set()
+        if self.v.nt_window_injury:
+            # an international window = his nation's matches with no club match of his club in between
+            sd = context.by_team.get(self.team)
+            cdays = sd.day.to_numpy() if sd is not None else np.array([])
+            groups, cur = [], []
+            for d in window:
+                if cur and ((cdays > cur[-1]) & (cdays < d)).any():
+                    groups.append(cur); cur = []
+                cur.append(int(d))
+            if cur: groups.append(cur)
+            for g in groups:
+                played = False
+                for d in g:
+                    if d in mine:
+                        played = True
+                    elif played:
+                        window_injured.add(d)      # was in the camp, then out of the squad: injured
         for d in window:
+            if d in window_injured:
+                counted -= 1
+                continue
+            if cd is not None and len(sdays):
+                # out of his club's squad for the club matches just before and just after: injured then,
+                # so this international counts for neither selection nor non-selection
+                i = np.searchsorted(sdays, d)
+                before = sdays[i - 1] if i > 0 and d - sdays[i - 1] <= 21 else None
+                after = sdays[i] if i < len(sdays) and sdays[i] < day and sdays[i] - d <= 21 else None   # not across a summer break
+                if (before is None or before not in cd) and (after is None or after not in cd) and (before is not None or after is not None):
+                    counted -= 1
+                    continue
             c = mine.get(int(d))
             if c is None:
                 continue
@@ -659,11 +793,21 @@ class Player:
                 # how far his club sits below the clubs of the team-mates he is picked with
                 strength += self.v.nt_relative * max(0.0, c[4] - c[6]) / 200.0
             total += value * strength
-        return self.v.national_scale * total / len(window)
+        return self.v.national_scale * total / max(counted, 1)
 
     def bonus(self, day: int, context: Context) -> float:
         if self.team is None:
             return 0.0
+        if self.v.minutes_strength and self.v.strength_relative:
+            if not self.r_window:
+                return 0.0
+            sched = context.by_team[self.team]; before = sched[sched.day < day]
+            now = float(before.rating.iloc[-1] + before.swing.iloc[-1]) if len(before) else None
+            if now is None:
+                return 0.0
+            w = np.array([x[2] for x in self.r_window])
+            q = np.array([x[0] * 2.0 ** ((x[1] - now) / self.v.strength_d) for x in self.r_window])
+            return self.v.bonus_scale * float(q @ w / w.sum())
         if self.v.minutes_strength:
             return self.v.bonus_scale * float(np.mean(self.q_window)) if self.q_window else 0.0
         squad = context.squad_mean_at(self.team, day, self.v.squad_top, self.v.share_rule, self.v.sub_credit)
@@ -685,39 +829,76 @@ class Player:
         return self._team_share.get(day, 0.0) if hasattr(self, "_team_share") else 0.0
 
 
+SERIES_COLUMNS = ["day", "player_id", "rating", "team_id", "team_rating"]
+
+
 def series(player_id: int, variant: Variant, context: Context, snapshot_days: list[int]) -> pd.DataFrame:
     """The player's published rating at each snapshot day, with his team's rating."""
-    listings = context.listings(player_id, variant.fill)
-    if listings.empty:
-        return pd.DataFrame(columns=["day", "player_id", "rating", "team_id", "team_rating"])
+    return pd.DataFrame(series_rows(player_id, variant, context, snapshot_days), columns=SERIES_COLUMNS)
+
+
+def _timeline(player_id: int, variant: Variant, context: Context):
+    """(listed, events) for a player: what he did in each of his club's matches, and every match of his clubs while he
+    belonged to them (a match he missed counts), in order; None if he has no listings."""
+    cols = context.listing_columns(player_id, variant.fill)
+    if cols is None:
+        return None
+    game_ids, team_ids, all_minutes, all_goals, all_assists, starters, lengths, minutes_on, goals_for, goals_against, \
+        team_gds, days_listed = cols
     listed = {}
-    for r in listings.itertuples():
+    for game_id, team_id, minutes, goals, assists, starter, length, m_on, g_for, g_against, team_gd in zip(
+            game_ids, team_ids, all_minutes, all_goals, all_assists, starters, lengths,
+            minutes_on, goals_for, goals_against, team_gds):
         on = None
-        if r.minutes_on == r.minutes_on and r.length:      # not NaN: he was on the pitch
-            on = (float(r.minutes_on), (r.goals_for - r.goals_against) - r.minutes_on / r.length * r.team_gd)
-        elif r.minutes == r.minutes:
+        if m_on == m_on and length:      # not NaN: he was on the pitch
+            on = (float(m_on), (g_for - g_against) - m_on / length * team_gd)
+        elif minutes == minutes:
             on = (0.0, 0.0)
-        listed[(int(r.game_id), int(r.team_id))] = (float(r.minutes), r.starter, float(r.goals), float(r.assists), on)
-    timeline = []
-    for team, first, last in stints(listings):
-        schedule = context.by_team.get(team)
-        if schedule is None:
+        listed[(int(game_id), int(team_id))] = (float(minutes), starter, float(goals), float(assists), on)
+    runs = stints_of(team_ids, days_listed)
+    events = []
+    for team, first, last in runs:
+        days = context.team_days.get(team)
+        if days is None:
             continue
         end = last
-        if variant.absence_mode != "capped" and (team, first, last) == stints(listings)[-1]:
-            end = int(schedule.day.max())      # matches he missed since his last appearance still count
-        timeline.append(schedule[(schedule.day >= first) & (schedule.day <= end)])
-    if not timeline:
-        return pd.DataFrame(columns=["day", "player_id", "rating", "team_id", "team_rating"])
-    timeline = pd.concat(timeline).sort_values(["day", "game_id"]).drop_duplicates("game_id")
-    state = Player(variant)
+        if variant.absence_mode != "capped" and (team, first, last) == runs[-1]:
+            end = int(days.max())      # matches he missed since his last appearance still count
+        lo, hi = np.searchsorted(days, first, side="left"), np.searchsorted(days, end, side="right")
+        events.extend(context.team_rows[team][lo:hi])
+    if not events:
+        return None
+    events.sort(key=lambda e: (e.day, e.game_id))      # stable, so a game seen twice keeps its first row
+    seen, unique = set(), []
+    for e in events:
+        if e.game_id not in seen:
+            seen.add(e.game_id)
+            unique.append(e)
+    events = unique
+    return listed, events
+
+
+def series_rows(player_id: int, variant: Variant, context: Context, snapshot_days: list[int],
+                resume: dict | None = None, state_out: dict | None = None) -> list[tuple]:
+    """`series` as a list of (day, player_id, rating, team_id, team_rating) tuples.
+
+    `resume` ({"player": Player, "own_shares": deque, "day": d}, as left in `state_out` by an earlier call) continues
+    a player whose matches before day `d` were already replayed: only matches from `d` on are applied, and
+    `snapshot_days` must all be after `d`. `state_out` receives the same dict for the player's state after the
+    last snapshot."""
+    timeline = _timeline(player_id, variant, context)
+    if timeline is None:
+        return []
+    listed, events = timeline
+    if resume is not None:
+        state, own_shares = resume["player"], resume["own_shares"]
+        position = sum(1 for e in events if e.day < resume["day"])
+    else:
+        state, own_shares, position = Player(variant), deque(), 0
     state.call_ups = context.national_call_ups.get(int(player_id), [])
     state.keeper = int(player_id) in context.keepers
     state.player_id = int(player_id)
-    own_shares = deque()
     rows = []
-    position = 0
-    events = list(timeline.itertuples())
     for snapshot in snapshot_days:
         while position < len(events) and events[position].day < snapshot:
             row = events[position]
@@ -728,7 +909,12 @@ def series(player_id: int, variant: Variant, context: Context, snapshot_days: li
             ref = None
             if variant.minutes_strength:
                 ref = 1.0 if (variant.gk_reference and state.keeper) else \
-                    context.squad_mean_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit)
+                    (context.match_reference_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit)
+                     if variant.per_match_reference else
+                     context.weighted_squad_mean_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit,
+                                                    variant.big_game, variant.importance_power)
+                     if variant.weighted_reference else
+                     context.squad_mean_at(int(row.team_id), int(row.day), variant.squad_top, variant.share_rule, variant.sub_credit))
             state.match(row, is_listed, minutes, None if started not in (0, 1) else bool(started), goals, assists, onp, ref)
             own_shares.append((row.day, min(minutes, row.length) / row.length, row.team_id))
         if state.level is None:
@@ -736,10 +922,21 @@ def series(player_id: int, variant: Variant, context: Context, snapshot_days: li
         while own_shares and own_shares[0][0] < snapshot - 365:
             own_shares.popleft()
         team_rows = [s for d, s, t in own_shares if t == state.team]
-        team_count = int(((context.by_team[state.team].day >= snapshot - 365) & (context.by_team[state.team].day < snapshot)).sum())
+        days = context.team_days[state.team]
+        before = int(np.searchsorted(days, snapshot, side="left"))
+        team_count = before - int(np.searchsorted(days, snapshot - 365, side="left"))
         state._team_share = {snapshot: (sum(team_rows) / team_count) if team_count else 0.0}
-        team_now = context.by_team[state.team]
-        before = team_now[team_now.day < snapshot]
-        team_rating = float(before.rating.iloc[-1] + before.swing.iloc[-1]) if len(before) else np.nan
+        team_rating = float(context.team_level[state.team][before - 1]) if before else np.nan
         rows.append((snapshot, player_id, state.published(snapshot, context), state.team, team_rating))
-    return pd.DataFrame(rows, columns=["day", "player_id", "rating", "team_id", "team_rating"])
+    if state_out is not None and rows:
+        state.call_ups = None      # the context holds them; they are set again on resume
+        state_out.update(player=state, own_shares=own_shares, day=snapshot_days[-1])
+    return rows
+
+
+def snapshot_days_after(player_id: int, variant: Variant, context: Context, since: int, until: int) -> list[int]:
+    """The days after which his rating is kept: the day after each match of his clubs from `since` on (matches while he
+    belonged to them), and `until`. Depends only on his own timeline, so a run can stop at `since` and continue later."""
+    timeline = _timeline(player_id, variant, context)
+    days = {int(e.day) + 1 for e in timeline[1]} if timeline else set()
+    return sorted({d for d in days if since < d <= until} | {until})

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('openelo-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{document.documentElement.dataset.theme='dark'}</script>
+<script>document.documentElement.dataset.theme='dark'</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Club | OpenElo</title>
 <meta name="description" content="A club's OpenElo rating, its season, and which players carry it.">
@@ -126,7 +126,8 @@
     const above = c.squad.filter((p) => p.gap > 0).length;
     field('stage-squad').innerHTML = `Every player against the club's ${number.format(c.rating)}: <span class="gold">${above} above it</span>, ${c.squad.length - above} below.`;
     field('rating').innerHTML = `${number.format(c.rating)}<small>OpenElo</small>`;
-    field('facts').innerHTML = [[`#${c.rank.league}`, `by rating in the ${c.league.name}`], [`${c.rank.table}${['st','nd','rd'][c.rank.table - 1] || 'th'}`, `in the table, ${c.rank.points} points`],
+    const inLeague = c.league.id !== 'other';   // "Other" is a bucket, not a league: no league rank or table for it
+    field('facts').innerHTML = [...(inLeague ? [[`#${c.rank.league}`, `by rating in the ${c.league.name}`], [`${c.rank.table}${['st','nd','rd'][c.rank.table - 1] || 'th'}`, `in the table, ${c.rank.points} points`]] : []),
       [`#${c.rank.world}`, `of ${c.rank.worldOf} clubs rated`], [signed(c.change.season), 'this season']]
       .map(([v, l]) => `<div><dt>${escape(l)}</dt><dd>${v}</dd></div>`).join('');
     const span = Math.max(...c.squad.map((p) => Math.abs(p.gap)), 50);
