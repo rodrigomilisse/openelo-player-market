@@ -62,3 +62,18 @@ tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
   rating stage, season chart, **If he moved**, market price, What moved him, Anyone can check
   this number, rankings neighbours. Move the card to after "What moved him" (or after
   "Anyone can check this number", just before the neighbours, if that is what you want).
+
+## Waitlist
+
+### 4. Two emails: confirmation now, announcement later
+
+- **Wanted:** when someone joins the waitlist, send a **confirmation email immediately**
+  saying they are on the list. Send a **second email when the time comes** (when the market
+  opens in their country).
+- **Where it stands:** the form (`site.js`, footer `#waitlist`) only posts `{ email, country,
+  page }` to `waitlistUrl` in `config.js`, which is empty today (`CONNECT.md` item 2). No
+  email is sent by the site.
+- **Implication to settle later:** the second email needs the country saved with the
+  address, because the market opens per country. Both emails need a sender service behind
+  the endpoint (Buttondown, Formspree plus a mailer, or a Supabase function). Add the
+  requirement to `CONNECT.md` and `FEATURES.md` when it is built.
