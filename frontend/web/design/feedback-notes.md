@@ -53,6 +53,12 @@ tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
 
 - **Wanted:** on the player page, move the "If he moved" card (`player.html`,
   `#transfer-title`) further down the page, "like it is in the new page".
-- **Open question:** which page "the new page" is. Not clear yet, so no target position is
-  recorded. Current order: hero, rating stage, season chart, **If he moved**, market price,
-  What moved him, Anyone can check this number, rankings neighbours.
+- **Target:** "the new page" is the alternative app, `frontend/app` on branch
+  `claude/awesome-dirac-3plf68` (`src/pages/Player.tsx`, route `#player-<id>`). There the
+  player column runs: The player (rating), Where it comes from, His season, What moved him,
+  **If he moved**, Around him (neighbours). So "If he moved" comes after "What moved him"
+  and just before the rankings neighbours.
+- **Current site order** (`frontend/web/site/player.html`, same on every branch): hero,
+  rating stage, season chart, **If he moved**, market price, What moved him, Anyone can check
+  this number, rankings neighbours. Move the card to after "What moved him" (or after
+  "Anyone can check this number", just before the neighbours, if that is what you want).
