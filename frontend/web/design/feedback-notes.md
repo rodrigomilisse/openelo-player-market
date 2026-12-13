@@ -137,3 +137,19 @@ tooltips in `site.js` / `market-ui.js`. The earlier grep for rationale phrases
 - **Where to cut:** the top-250 filter belongs in the data (`week.json`, built in
   `pipeline/export.py` and in the mock's `week()`), not in the page, so the page stays a
   plain list. The cut should be by rating rank at the time of the export.
+
+### 3b. Refinement of item 3: swap with the breakdown card, and rename it
+
+- **Wanted:** "If he moved" **swaps places** with the "Anyone can check this number" card
+  (this replaces the earlier idea of putting "If he moved" after "What moved him"). So the
+  breakdown card moves up to where "If he moved" is now, and "If he moved" goes to where the
+  breakdown card is now.
+- **Resulting order on the site** (`player.html`): hero, rating stage, season chart,
+  **breakdown card**, market price, What moved him, **If he moved**, rankings neighbours.
+- **Rename the breakdown card.** "Anyone can check this number" is dropped as the title. It
+  should say what the card is, in friendlier words than "his components". Options:
+  - **How his rating adds up** (recommended: says it is a sum, matches the club + parts layout)
+  - Where his rating comes from (what `frontend/app` already uses: "Where it comes from")
+  - What his rating is made of
+- **Keep the trust claim.** The "anyone can check" promise (public formula and code, link to
+  How it works) stays in the card's intro paragraph, just not in the title.
