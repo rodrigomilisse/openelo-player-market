@@ -59,7 +59,10 @@
   .nw-facts div { display: grid; gap: 2px }
   .nw-facts dt { color: var(--muted); font-size: 14px }
   .nw-facts dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: 24px; font-variant-numeric: tabular-nums }
-  .nw-chart { margin-top: 14px; touch-action: pan-y }
+  .nw-ranges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px }
+  .nw-ranges button { background: none; border: 1px solid transparent; border-radius: 999px; color: var(--muted); font: inherit; font-weight: 600; padding: 5px 12px; cursor: pointer }
+  .nw-ranges button[aria-pressed=true] { color: var(--ink); border-color: var(--line); background: rgba(var(--well), 0.5) }
+  .nw-chart { margin-top: 10px; touch-action: pan-y }
   .nw-chart svg { display: block; width: 100%; height: 200px; overflow: visible; cursor: crosshair }
   .nw-chart .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 4px }
   .nw-line { fill: none; stroke: var(--elo); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round }
@@ -88,6 +91,7 @@
         </div>
         <dl class="nw-facts"><div><dt>Credits</dt><dd data-field="k-credits"></dd></div><div><dt>Shares worth</dt><dd data-field="k-value"></dd></div><div><dt>Price gain on shares</dt><dd data-field="k-gain"></dd></div><div><dt>Dividends received</dt><dd class="gold" data-field="k-div"></dd></div></dl>
       </div>
+      <div class="nw-ranges" role="group" aria-label="Time range"><button type="button" data-range="1d" aria-pressed="false">1D</button><button type="button" data-range="1w" aria-pressed="false">1W</button><button type="button" data-range="1m" aria-pressed="false">1M</button><button type="button" data-range="3m" aria-pressed="false">3M</button><button type="button" data-range="ytd" aria-pressed="false">YTD</button><button type="button" data-range="1y" aria-pressed="false">1Y</button><button type="button" data-range="max" aria-pressed="true">Max</button></div>
       <div class="nw-chart" data-field="nw-chart"></div>
       <p class="preview-note" data-note="play"><strong>Play money.</strong> Credits and shares on a test market; they have no real value.</p>
     </section>
@@ -160,6 +164,22 @@
   intro.hidden = seen;
   field('intro-close').addEventListener('click', () => { intro.hidden = true; try { localStorage.setItem('openelo-market-intro', '1'); } catch { /* */ } });
   countdown(field('clock'), pool.nextPayoutAt);
+  let range = 'max';
+  const DAY = 86400000, SPAN = { '1d': 1, '1w': 7, '1m': 30, '3m': 90, '1y': 365 };
+  // the part of the line inside the range, starting at the value held when the range begins
+  const windowed = (all, key) => {
+    if (key === 'max') return all;
+    const end = all[all.length - 1].at, t0 = key === 'ytd' ? Date.UTC(new Date().getUTCFullYear(), 0, 1) : end - SPAN[key] * DAY;
+    if (t0 <= all[0].at) return all;
+    let v0 = all[0].v; for (const p of all) if (p.at <= t0) v0 = p.v;
+    return [{ at: t0, v: v0 }, ...all.filter((p) => p.at > t0)];
+  };
+  document.querySelector('.nw-ranges').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-range]'); if (!b) return;
+    range = b.dataset.range;
+    document.querySelectorAll('.nw-ranges button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    draw();
+  });
   const draw = async () => {
     await checkOrders();
     const orders = account().orders || [];
@@ -180,7 +200,8 @@
     const total = w.credits + value;
     field('demo').hidden = !isDemo();
     // net worth: the line over time, scrubbed to drive the headline number
-    const series = netWorthSeries(w, value);
+    const full = netWorthSeries(w, value);
+    const series = windowed(full, range);
     const nwBig = field('nw'), nwDelta = field('nw-delta');
     const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const showAt = (i) => {

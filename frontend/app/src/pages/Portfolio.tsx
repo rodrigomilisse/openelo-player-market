@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { demoWallet, isDemo } from '../lib/demo';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
-import { Change, useToast } from '../components/ui';
+import { Change, Segmented, useToast } from '../components/ui';
 import { getMarket, getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
 import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
 import { href, navigate } from '../lib/router';
@@ -30,8 +30,15 @@ function netWorth(w: Wallet, sharesWorth: number): { d: string; v: number }[] {
     byDay.set(iso(e.at), Math.round(v));
   }
   byDay.set(today.d, today.v);
-  return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, v]) => ({ d, v }));
+  // one point a day, carrying the last value over days with no event, so every range has a line
+  const days = [...byDay.keys()].sort(); const out: { d: string; v: number }[] = []; let v = byDay.get(days[0])!;
+  for (let t = Date.parse(days[0]); iso(t) <= today.d; t += 86_400_000) { v = byDay.get(iso(t)) ?? v; out.push({ d: iso(t), v }); }
+  return out;
 }
+
+type Range = '1d' | '1w' | '1m' | '3m' | 'ytd' | '1y' | 'max';
+const RANGE_DAYS: Record<string, number> = { '1d': 1, '1w': 7, '1m': 30, '3m': 90, '1y': 365 };
+const RANGES = [{ value: '1d', label: '1D' }, { value: '1w', label: '1W' }, { value: '1m', label: '1M' }, { value: '3m', label: '3M' }, { value: 'ytd', label: 'YTD' }, { value: '1y', label: '1Y' }, { value: 'max', label: 'Max' }] as const;
 
 const INTRO_KEY = 'openelo-market-intro';
 const seenIntro = () => { try { return !!localStorage.getItem(INTRO_KEY); } catch { return false; } };
@@ -67,9 +74,17 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const shown = rows.filter((r) => !q.trim() || `${r.m?.name} ${r.m?.club}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === 'name' ? String(a.m?.name).localeCompare(String(b.m?.name)) : sort === 'payout' ? nextOf(b.id) - nextOf(a.id) : sort === 'value' ? b.value - a.value : sort === 'gain' ? gainOf(b) - gainOf(a) : b.shares - a.shares);
   const yearly = value > 0 ? (proj.next * 365 * 100) / value : 0;   // % a year on the shares, credits left out
-  const nw = useMemo(() => netWorth(w, value), [w, value]);
+  const [range, setRange] = useState<Range>('max');
+  const nwAll = useMemo(() => netWorth(w, value), [w, value]);
+  const nw = useMemo(() => {
+    const n = nwAll.length; if (range === 'max') return nwAll;
+    const year = new Date().getUTCFullYear(), ytd = nwAll.findIndex((x) => x.d >= `${year}-01-01`);
+    const back = range === 'ytd' ? (ytd < 0 ? n - 1 : n - 1 - ytd) : RANGE_DAYS[range];
+    return nwAll.slice(Math.max(0, n - 1 - back));
+  }, [nwAll, range]);
   const dates = nw.map((x) => x.d);
   const [at, setAt] = useState<number | null>(null);
+  useEffect(() => setAt(null), [range]);
   const shownWorth = at !== null && nw[at] ? nw[at].v : nw[nw.length - 1].v;
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
   return (
@@ -89,6 +104,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
             <div><dt>Dividends received</dt><dd className="rating"><Live value={w.dividendsCents / 100} /></dd></div>
           </dl>
         </div>
+        <Segmented label="Time range" value={range} onChange={setRange} options={RANGES.map((r) => ({ ...r }))} />
         {nw.length > 1
           ? <Chart dates={dates} height={190} fmt={(v) => credits(v)} active={at} onActive={setAt} area series={[{ name: 'Net worth', values: nw.map((x) => x.v / 100), color: 'var(--rating)' }]} label={`Net worth over time, from ${credits(nw[0].v / 100)} to ${credits(nw[nw.length - 1].v / 100)} credits.`} />
           : <p className="empty">The line starts with your first trade.</p>}
