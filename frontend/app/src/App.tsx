@@ -7,6 +7,7 @@ import { Account } from './pages/Auth';
 import './lib/auth';
 import { Club, Compare, Rankings, Week } from './pages/Browse';
 import { Player } from './pages/Player';
+import { Lab } from './pages/Lab';
 import { Portfolio } from './pages/Portfolio';
 import { useTheme } from './lib/prefs';
 import { href, navigate, useRoute } from './lib/router';
@@ -33,7 +34,7 @@ function Page() {
     case 'club': body = <Club key={route.id} id={route.id!} />; break;
     case 'compare': body = <Compare a={route.id} b={route.id2} />; break;
     case 'portfolio': body = <Portfolio />; break;
-    case 'dividends': body = <Portfolio focus="dividends" />; break;
+    case 'lab': case 'dividends': body = <Lab />; break;
     case 'about': body = <About />; break;
     case 'account': body = <Account />; break;
     default: body = <div className="page narrow"><h1>This page doesn’t exist</h1><p className="muted">The link may be out of date. <a className="link" href={href.week}>Go to this week</a>.</p></div>;

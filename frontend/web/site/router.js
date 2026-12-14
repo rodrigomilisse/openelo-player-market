@@ -54,7 +54,7 @@ const fileOf = (url) => url.pathname.split('/').pop() || 'index.html';
 export function tabOf(file) {
   if (/^(index|week-.+)\.html$/.test(file)) return 'index.html';
   if (/^(rankings(-.+)?|player(-.+)?|club(-.+)?)\.html$/.test(file)) return 'rankings.html';
-  if (/^(portfolio|trade|dividends)\.html$/.test(file)) return 'portfolio.html';
+  if (/^(portfolio|lab|trade|dividends)\.html$/.test(file)) return 'portfolio.html';
   return file;
 }
 export function setNav(url) {

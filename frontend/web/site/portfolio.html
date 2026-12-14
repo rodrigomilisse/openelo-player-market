@@ -38,6 +38,8 @@
   .yield .frozen, .yield .pred { font-size: clamp(30px, 4vw, 54px) }
   .yield .pred { color: var(--ink); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 8px }
   .yield .pred .arrow { color: var(--muted); font-size: 0.6em; margin-right: 6px }
+  dialog.full-sheet { width: min(760px, 100vw); height: 100vh; max-height: 100vh; margin: 0 0 0 auto; padding: 24px; border: 0; border-left: 1px solid var(--line); background: rgb(var(--pane-2)); color: var(--ink); overflow-y: auto }
+  dialog.full-sheet::backdrop { background: rgba(0, 0, 0, 0.55) }
   .yield-label { margin: 4px 0 0; color: var(--muted) }
   .whatif-note { min-height: 1.4em; color: var(--elo); font-weight: 600 }
   .list-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px }
@@ -65,6 +67,9 @@
   .nw-facts div { display: grid; gap: 2px }
   .nw-facts dt { color: var(--muted); font-size: 14px }
   .nw-facts dd { margin: 0; font-family: var(--display); font-weight: 800; font-size: 24px; font-variant-numeric: tabular-nums }
+  .pf-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(var(--well), 0.35); align-self: center }
+  .pf-tabs a { padding: 5px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; text-decoration: none }
+  .pf-tabs a[aria-current=page] { color: var(--ink); background: rgba(var(--well), 0.7) }
   .nw-ranges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px }
   .nw-ranges button { background: none; border: 1px solid transparent; border-radius: 999px; color: var(--muted); font: inherit; font-weight: 600; padding: 5px 12px; cursor: pointer }
   .nw-ranges button[aria-pressed=true] { color: var(--ink); border-color: var(--line); background: rgba(var(--well), 0.5) }
@@ -88,6 +93,7 @@
 <div class="page">
   <header data-shell="header"></header>
   <main>
+    <nav class="pf-tabs" aria-label="Portfolio sections"><a href="portfolio.html" aria-current="page">Portfolio</a><a href="lab.html">Lab</a></nav>
     <section class="glass-panel nw" aria-labelledby="pf-title">
       <p class="preview-note" data-field="demo" hidden><strong>Demo data.</strong> Invented holdings and trades, to show the layout. Nothing is saved.</p>
       <div class="nw-head">
@@ -119,34 +125,24 @@
     <section class="glass-panel payout" aria-labelledby="next-title">
       <div>
         <h2 id="next-title">Payout</h2>
-        <div class="yield"><div class="big" data-field="yield-old"><span data-field="yield-n"></span><small>% a year</small></div><div class="big pred" data-field="yield-pred" hidden><span class="arrow" aria-hidden="true">→</span><span data-field="yield-p"></span><small>% a year</small></div></div>
-        <p class="yield-label" data-field="yield-label"></p>
+        <div class="yield"><div class="big" data-field="yield-old"><span data-field="yield-n"></span><small>% a year</small></div></div>
         <p data-field="yield-note"></p>
-        <p><span data-field="next-label"></span> <s class="muted" style="margin: 0 6px" data-field="next-was"></s> <strong data-field="next"></strong> credits, in <span class="clock" data-field="clock"></span></p>
+        <p>Next payout <strong data-field="next"></strong> credits, in <span class="clock" data-field="clock"></span></p>
         <p data-field="next-note"></p>
         <p data-field="share"></p>
       </div>
       <div>
-        <form class="whatif" data-field="whatif" aria-label="Change what the projection assumes" onsubmit="return false">
-          <label>Credits in the pool <input type="number" min="0" step="any" inputmode="decimal" data-param="balance"></label>
-          <label>Paid out each day, % of the pool <input type="number" min="0" max="100" step="0.05" inputmode="decimal" data-param="drain"></label>
-          <label>Your players' ratings move by <output data-field="shift-out">0 points</output>
-            <input type="range" min="-100" max="100" step="5" value="0" data-param="shift" aria-label="Rating change in points for all your players"></label>
-        </form>
-        <div class="actions">
-          <button class="button" type="button" data-field="reset-params" hidden>Back to today's figures</button>
-          <a class="button" href="dividends.html">How it's worked out</a>
-        </div>
-        <p class="whatif-note" role="status" data-field="whatif-note"></p>
+        <p class="muted">Want to see what a bigger pool or higher ratings would do to this?</p>
+        <div class="actions"><a class="button" href="lab.html">Try changes in the Lab</a></div>
       </div>
     </section>
 
-    <section class="glass-panel" aria-labelledby="div-title">
-      <div class="section-head"><h2 id="div-title">Dividends</h2><a class="button" href="dividends.html">All payouts and how it's worked out</a></div>
-      <div class="pool" data-field="pool"></div>
-      <h3>Payouts received</h3>
+    <section class="glass-panel" aria-labelledby="hist-title">
+      <h2 id="hist-title">Payouts received</h2>
       <div data-field="history"></div>
+      <button class="button" type="button" data-field="more" hidden>More</button>
     </section>
+    <dialog class="full-sheet" data-field="all" aria-labelledby="all-title"><div class="section-head"><h2 id="all-title">Payouts received</h2><button class="button" type="button" data-field="all-close">Close</button></div><div data-field="all-list"></div></dialog>
 
     <section class="glass-panel" aria-labelledby="act-title" data-field="activity-card" hidden>
       <h2 id="act-title">Recent activity</h2>
@@ -166,18 +162,13 @@
 </div>
 <script type="module">
   import { shell, field, escape, number, crest } from './site.js';
-  import { getPool, getProjection, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
+  import { getPool, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
   import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo, roll, zoomScene } from './market-ui.js';
   shell();
   const pool = await getPool();
   const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
-  const param = (name) => document.querySelector(`[data-param="${name}"]`);
-  param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3);
-  const readParams = () => {
-    const num = (name, fallback) => { const v = parseFloat(param(name).value); return Number.isFinite(v) && v >= 0 ? v : fallback; };
-    return { balance: num('balance', defaults.balance), drain: Math.min(1, num('drain', defaults.drain * 100) / 100), shift: parseFloat(param('shift').value) || 0 };
-  };
-  const sorters = { payout: (r) => r.proj?.next || 0, value: (r) => r.value, gain: (r) => r.gain, shares: (r) => r.shares, rating: (r) => r.p.rating + (readParams().shift || 0) };
+  const params = defaults;
+  const sorters = { payout: (r) => r.proj?.next || 0, value: (r) => r.value, gain: (r) => r.gain, shares: (r) => r.shares, rating: (r) => r.p.rating + 0 };
   // first visit: the three steps, until dismissed
   let seen = false; try { seen = !!localStorage.getItem('openelo-market-intro'); } catch { /* storage blocked */ }
   const intro = field('intro');
@@ -211,27 +202,21 @@
     const orders = account().orders || [];
         field('orders').innerHTML = orders.map((o) => `<li><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.shares} <a href="${tradeUrl(o.playerId)}">${escape(o.name)}</a> at ${o.side === 'buy' ? 'most' : 'least'} ${cr(o.limit)}</span><button class="button" type="button" data-cancel="${o.id}">Cancel</button></li>`).join('');
     if (!sceneOn) { sceneOn = true; boxScene(); }
-    const params = readParams();
-    const live = await getPool(0, params);
     const { w, rows: all, proj, value, cost, gain } = await portfolio(params);
-    field('pool').innerHTML = [[cr(live.balance), 'credits in the pool'], [`${(live.drain * 100).toFixed(2)}%`, 'of the pool paid out each day'],
-      [cr(live.payoutToday), "today's payout to all holders"], [`${(proj.weightShare * 100).toFixed(3)}%`, 'of it is yours']]
-      .map(([v, l]) => `<div class="glass-panel"><strong>${v}</strong><span>${l}</span></div>`).join('');
     const when = (t) => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
     const paid = w.history.filter((h) => h.kind === 'dividend');
-    field('history').innerHTML = paid.length ? `<ol class="rows">${paid.slice(0, 5).map((h) => `<li class="mover"><span>${when(h.at)}</span><small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`).join('')}</ol>`
+    const row = (h) => `<li class="mover"><span>${when(h.at)}</span><small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`;
+    field('history').innerHTML = paid.length ? `<ol class="rows">${paid.slice(0, 5).map(row).join('')}</ol>`
       : '<p class="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC.</p>';
+    field('more').hidden = paid.length <= 5;
+    field('more').textContent = `More (${paid.length - 5} older)`;
+    field('all-list').innerHTML = `<ol class="rows">${paid.map(row).join('')}</ol>`;
     field('activity-card').hidden = !w.history.length;
     field('activity').innerHTML = w.history.slice(0, 6).map((h) => `<li class="mover"><span>${h.kind === 'dividend' ? 'Daily payout' : `${h.kind === 'buy' ? 'Bought' : 'Sold'} ${h.shares} share${h.shares === 1 ? '' : 's'} of ${escape(h.name || '')}`}<small>${when(h.at)}</small></span><span class="e ${h.credits >= 0 ? 'gold' : ''}">${h.credits >= 0 ? '+' : '−'}${cr(Math.abs(h.credits))}</span></li>`).join('');
     const q = field('pos-filter').value.trim().toLowerCase(), by = field('pos-sort').value;
     const rows = all.filter((r) => !q || `${r.p.name} ${r.p.club}`.toLowerCase().includes(q))
       .sort((a, b) => by === 'name' ? a.p.name.localeCompare(b.p.name) : sorters[by](b) - sorters[by](a));
     field('pos-controls').hidden = !all.length;
-    const differs = (a, b) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b));   // the drain goes through a percent field, so compare with a tolerance
-    const changed = differs(params.balance, defaults.balance) || differs(params.drain, defaults.drain) || params.shift !== 0;
-    field('reset-params').hidden = !changed;
-    field('shift-out').textContent = `${params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}${Math.abs(params.shift)} points`;
-    field('whatif-note').textContent = changed ? 'This projection uses your changes, not today\'s figures.' : '';
     const total = w.credits + value;
     field('demo').hidden = !isDemo();
     // net worth: the line over time, scrubbed to drive the headline number
@@ -277,21 +262,11 @@
     roll(field('k-credits'), w.credits); roll(field('k-value'), value); roll(field('k-gain'), gain, { signed: true }); roll(field('k-div'), w.dividends);
     // payout: the annual yield on the shares you hold (credits are not invested, so they are left out)
     const yearly = value > 0 ? (proj.next * 365 / value) * 100 : 0;
-    // the projection on today's figures stays put; when the sliders change it, your prediction shows beside it
-    const baseProj = changed ? await getProjection(w.positions, { balance: defaults.balance, drain: defaults.drain, shift: 0 }) : proj;
-    const yearlyBase = value > 0 ? (baseProj.next * 365 / value) * 100 : 0;
-    field('yield-old').classList.toggle('frozen', changed); field('yield-pred').hidden = !changed;
-    roll(field('yield-n'), changed ? yearlyBase : yearly, { decimals: 2, flash: !changed });
-    if (changed) roll(field('yield-p'), yearly, { decimals: 2 });
-    field('yield-label').textContent = !all.length ? '' : changed ? `Your prediction: ${yearly >= yearlyBase ? '+' : '−'}${Math.abs(yearly - yearlyBase).toFixed(2)} points against the projection on today's figures.` : "Projection, on today's figures.";
-    field('yield-note').textContent = all.length
-      ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : `Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.`)
-      : 'Back a player and his shares start earning from the next payout.';
+    roll(field('yield-n'), yearly, { decimals: 2 });
+    field('yield-note').textContent = all.length ? 'Projection, on today\'s figures. Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.' : 'Back a player and his shares start earning from the next payout.';
     roll(field('next'), all.length ? proj.next : 0);
-    field('next-label').textContent = changed ? 'Predicted next payout' : 'Next payout';
-    field('next-was').textContent = changed && all.length ? cr(baseProj.next) : '';
     field('next-note').textContent = all.length ? `One typical match each could make it anywhere from ${cr(proj.low)} to ${cr(proj.high)}.` : '';
-    field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of ${changed ? 'the' : 'today\'s'} ${cr(live.payoutToday)} credit payout.` : '';
+    field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of today\'s ${cr((await getPool(proj.myWeight)).payoutToday)} credit payout.` : '';
     const cashRow = `<tr class="cash"><td>Credits<small>To spend</small></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num money">${cr(w.credits)}</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>`;
     field('positions').innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th>
       <th class="num" scope="col">Paid</th><th class="num" scope="col">Price now</th><th class="num" scope="col">Worth</th><th class="num" scope="col">Gain</th>
@@ -303,9 +278,10 @@
       : all.length ? '<p class="empty">Nobody you hold matches that search.</p>' : `<div class="table-wrap"><table><tbody>${cashRow}</tbody></table></div><p class="empty">You don't hold any players yet. <a href="rankings.html">Browse players</a> and back your first one.</p>`;
   };
   await draw();
+  field('more').addEventListener('click', () => field('all').showModal());
+  field('all-close').addEventListener('click', () => field('all').close());
+  field('all').addEventListener('click', (e) => { if (e.target === field('all')) field('all').close(); });
   setInterval(draw, isDemo() ? 3000 : 20000);   // the account and prices are read again; changed figures roll
-  field('whatif').addEventListener('input', draw);
-  field('reset-params').addEventListener('click', () => { param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3); param('shift').value = 0; draw(); });
   field('pos-filter').addEventListener('input', draw);
   field('pos-sort').addEventListener('change', draw);
   field('orders').addEventListener('click', (e) => { const b = e.target.closest('[data-cancel]'); if (b) { cancelOrder(b.dataset.cancel); draw(); } });

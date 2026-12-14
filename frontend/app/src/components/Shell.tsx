@@ -24,7 +24,7 @@ export const Svg = ({ d }: { d: ReactNode }) => <svg viewBox="0 0 24 24" fill="n
 const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
   [href.week, 'This week', 'week', ['week']],
   [href.rankings, 'Rankings', 'rank', ['rankings', 'watching', 'leagues']],
-  [href.portfolio, 'Portfolio', 'wallet', ['portfolio', 'dividends']],
+  [href.portfolio, 'Portfolio', 'wallet', ['portfolio', 'lab', 'dividends']],
 ];
 const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.account, 'Account'], [href.about, 'How it works and about']];
 

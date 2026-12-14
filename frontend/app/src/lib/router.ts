@@ -1,8 +1,8 @@
 // Routes live in a plain #name (letters, digits, hyphens) so links survive inside a claude.ai artifact:
-// #week, #rankings, #watching, #portfolio, #dividends (Portfolio, at its dividends section), #about, #player-<id>, #club-<id>, #compare-<a>--<b>.
+// #week, #rankings, #watching, #portfolio, #lab (what-if payouts; #dividends opens it too), #about, #player-<id>, #club-<id>, #compare-<a>--<b>.
 import { useEffect, useState } from 'react';
 export type Route = { page: string; id?: string; id2?: string; params?: Record<string, string>; n?: number };
-const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'dividends', 'about', 'account'];
+const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'lab', 'dividends', 'about', 'account'];
 export function parse(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#/, ''));
   if (!h) return { page: 'week' };
@@ -13,7 +13,7 @@ export function parse(hash: string): Route {
   return { page: 'notfound' };
 }
 export const href = {
-  week: '#week', rankings: '#rankings', watching: '#watching', leagues: '#leagues', portfolio: '#portfolio', about: '#about', account: '#account',
+  week: '#week', rankings: '#rankings', watching: '#watching', leagues: '#leagues', portfolio: '#portfolio', lab: '#lab', about: '#about', account: '#account',
   player: (id: string) => `#player-${id}`, club: (id: string) => `#club-${id}`, compare: (a?: string, b?: string) => `#compare-${a ?? ''}--${b ?? ''}`,
 };
 /* A rankings view as a linkable hash: #rankings--by-clubs--sort-price--league-northern-league--watched */

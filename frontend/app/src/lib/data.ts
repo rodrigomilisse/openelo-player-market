@@ -56,7 +56,7 @@ export async function prepare(route: Route) {
       jobs.push(...[...new Set(ids)].map((id) => api.getPlayer(id).then((p) => { players.set(id, p); })));
       break;
     }
-    case 'portfolio': case 'dividends': jobs.push(loadMarket()); break;
+    case 'portfolio': case 'lab': case 'dividends': jobs.push(loadMarket()); break;
   }
   await Promise.all(jobs);
 }

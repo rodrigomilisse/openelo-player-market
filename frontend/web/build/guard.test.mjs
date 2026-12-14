@@ -138,7 +138,7 @@ test('only policy-listed pages are indexable; market, compare, query pages, 404 
     const robots = robotsOf(await readFile(join(prod.out, f), 'utf8'));
     if (!/noindex/.test(robots)) assert.ok(INDEXABLE.some((re) => re.test(f)), `${f} is indexable but not in policy`);
   }
-  for (const f of ['market.html', 'trade.html', 'portfolio.html', 'dividends.html', 'watchlist.html', 'activity.html', 'compare.html', 'player.html', 'club.html', 'rankings.html', '404.html', 'privacy.html', 'terms.html']) {
+  for (const f of ['market.html', 'trade.html', 'portfolio.html', 'lab.html', 'dividends.html', 'watchlist.html', 'activity.html', 'compare.html', 'player.html', 'club.html', 'rankings.html', '404.html', 'privacy.html', 'terms.html']) {
     assert.match(robotsOf(await readFile(join(prod.out, f), 'utf8')), /noindex/, f);
   }
   for (const f of ['index.html', 'how.html', 'about.html', 'leagues.html']) assert.equal(robotsOf(await readFile(join(prod.out, f), 'utf8')), 'index, follow', f);

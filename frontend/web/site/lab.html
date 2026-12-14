@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('openelo-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}catch{document.documentElement.dataset.theme='dark'}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab | OpenElo</title>
+<meta name="description" content="Try changes to the pool or to ratings and see what they would do to your payout. Play-money preview.">
+<meta property="og:site_name" content="OpenElo">
+<meta property="og:title" content="Lab | OpenElo">
+<meta property="og:description" content="Try changes to the pool or to ratings and see what they would do to your payout. Play-money preview.">
+<meta property="og:image" content="og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#060B14">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;0,800;0,900;1,800;1,900&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+  .pool { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px }
+  .pool .glass-panel { margin-top: 0 }
+  .pool strong { display: block; font-family: var(--display); font-weight: 800; font-size: 34px; font-variant-numeric: tabular-nums }
+  .pool span { color: var(--muted) }
+  .formula { font-family: var(--display); font-weight: 700; font-size: clamp(22px, 2.6vw, 30px); margin: 12px 0 0 }
+  .formula .t { color: var(--elo) }
+  .explain p { color: var(--muted); max-width: 70ch }
+  td small { display: block; color: var(--muted) }
+  dialog.full-sheet { width: min(760px, 100vw); height: 100vh; max-height: 100vh; margin: 0 0 0 auto; padding: 24px; border: 0; border-left: 1px solid var(--line); background: rgb(var(--pane-2)); color: var(--ink); overflow-y: auto }
+  dialog.full-sheet::backdrop { background: rgba(0, 0, 0, 0.55) }
+  td.bar { min-width: 140px }
+  .payout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px 32px; align-items: center }
+  .payout h2 { font-size: 26px }
+  .payout .big { font-family: var(--display); font-weight: 900; font-size: clamp(54px, 7vw, 96px); line-height: 0.9; color: var(--elo); font-variant-numeric: tabular-nums }
+  .payout .big small { font-family: var(--ui); font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 8px }
+  .payout p { margin: 8px 0 0; color: var(--muted) }
+  .payout .clock { font-family: var(--display); font-weight: 800; font-size: 28px; color: var(--ink); font-variant-numeric: tabular-nums }
+  .payout .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
+  .whatif { display: grid; gap: 10px; margin-top: 14px }
+  .whatif label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; color: var(--muted); font-size: 15px }
+  .whatif input[type=number] { width: 8.5em; text-align: right }
+  .whatif input[type=range] { grid-column: 1 / -1; width: 100% }
+  .whatif input[type=number], .list-controls input, .list-controls select { background: rgba(var(--well), 0.4); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; color: var(--ink); font: inherit }
+  .list-controls[hidden], .whatif [hidden] { display: none }
+  .whatif output { color: var(--ink); font-variant-numeric: tabular-nums }
+  .yield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px }
+  .yield .frozen { opacity: 0.5; text-decoration: line-through; text-decoration-thickness: 2px }
+  .yield .frozen, .yield .pred { font-size: clamp(30px, 4vw, 54px) }
+  .yield .pred { color: var(--ink); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 8px }
+  .yield .pred .arrow { color: var(--muted); font-size: 0.6em; margin-right: 6px }
+  .yield-label { margin: 4px 0 0; color: var(--muted) }
+  .whatif-note { min-height: 1.4em; color: var(--elo); font-weight: 600 }
+  .nw-big { font-family: var(--display); font-weight: 900; font-size: clamp(60px, 8vw, 110px); line-height: 0.95; font-variant-numeric: tabular-nums }
+  .nw-big small { font-family: var(--ui); font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 8px }
+  @media (max-width: 760px) { .payout { grid-template-columns: 1fr } }
+  .pf-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(var(--well), 0.35); align-self: center }
+  .pf-tabs a { padding: 5px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; text-decoration: none }
+  .pf-tabs a[aria-current=page] { color: var(--ink); background: rgba(var(--well), 0.7) }
+</style>
+<link rel="stylesheet" href="mobile.css" media="(max-width: 860px), (max-height: 500px)">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body class="mode-market">
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<div class="page">
+  <header data-shell="header"></header>
+  <main id="main">
+    <section class="mhead" aria-labelledby="lab-title">
+      <div>
+        <h1 id="lab-title">Lab</h1>
+        <p class="lede">Try changes to the pool or to ratings and see what they would do to your payout. Nothing here changes your account.</p>
+        <p class="preview-note"><strong>Mock model.</strong> Pool size, drain and payouts are illustrative. The real rules are still being set.</p>
+      </div>
+      <nav class="pf-tabs" aria-label="Portfolio sections"><a href="portfolio.html">Portfolio</a><a href="lab.html" aria-current="page">Lab</a></nav>
+    </section>
+
+    <section class="glass-panel payout" aria-labelledby="next-title">
+      <div>
+        <h2 id="next-title">Payout</h2>
+        <div class="yield"><div class="big" data-field="yield-old"><span data-field="yield-n"></span><small>% a year</small></div><div class="big pred" data-field="yield-pred" hidden><span class="arrow" aria-hidden="true">→</span><span data-field="yield-p"></span><small>% a year</small></div></div>
+        <p class="yield-label" data-field="yield-label"></p>
+        <p data-field="yield-note"></p>
+        <p><span data-field="next-label"></span> <s class="muted" style="margin: 0 6px" data-field="next-was"></s> <strong data-field="next"></strong> credits, in <span class="clock" data-field="clock"></span></p>
+        <p data-field="next-note"></p>
+        <p data-field="share"></p>
+      </div>
+      <div>
+        <form class="whatif" data-field="whatif" aria-label="Change what the projection assumes" onsubmit="return false">
+          <label>Credits in the pool <input type="number" min="0" step="any" inputmode="decimal" data-param="balance"></label>
+          <label>Paid out each day, % of the pool <input type="number" min="0" max="100" step="0.05" inputmode="decimal" data-param="drain"></label>
+          <label>Your players' ratings move by <output data-field="shift-out">0 points</output>
+            <input type="range" min="-100" max="100" step="5" value="0" data-param="shift" aria-label="Rating change in points for all your players"></label>
+        </form>
+        <div class="actions">
+          <button class="button" type="button" data-field="reset-params" hidden>Back to today's figures</button>
+        </div>
+        <p class="whatif-note" role="status" data-field="whatif-note"></p>
+      </div>
+    </section>
+
+    <section class="glass-panel" aria-labelledby="pool-title">
+      <h2 id="pool-title">The pool</h2>
+      <div class="pool" data-field="pool"></div>
+    </section>
+
+    <section class="glass-panel explain" aria-labelledby="how-title">
+      <h2 id="how-title">How your slice is worked out</h2>
+      <p class="formula">his weight = 10<sup>rating ÷ 400</sup> &nbsp;·&nbsp; your payout = <span class="t">today's payout × your weight ÷ all weight held</span></p>
+      <p>A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn't matter, only his rating, and how much weight everyone else holds. When more fans buy, each share's slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
+    </section>
+  </main>
+  <div data-shell="footer"></div>
+</div>
+<script type="module">
+  import { shell, field } from './site.js';
+  import { getPool, getProjection } from './api.js';
+  import { boxScene, portfolio, cr, countdown, isDemo, roll } from './market-ui.js';
+  shell();
+  const pool = await getPool();
+  const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
+  const param = (name) => document.querySelector(`[data-param="${name}"]`);
+  param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3);
+  const readParams = () => {
+    const num = (name, fallback) => { const v = parseFloat(param(name).value); return Number.isFinite(v) && v >= 0 ? v : fallback; };
+    return { balance: num('balance', defaults.balance), drain: Math.min(1, num('drain', defaults.drain * 100) / 100), shift: parseFloat(param('shift').value) || 0 };
+  };
+  const differs = (a, b) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b));
+  countdown(field('clock'), pool.nextPayoutAt);
+  let sceneOn = false;
+  const draw = async () => {
+    if (!sceneOn) { sceneOn = true; boxScene(); }
+    const params = readParams();
+    const live = await getPool(0, params);
+    const { w, rows: all, proj, value } = await portfolio(params);
+    const changed = differs(params.balance, defaults.balance) || differs(params.drain, defaults.drain) || params.shift !== 0;
+    field('reset-params').hidden = !changed;
+    field('shift-out').textContent = `${params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}${Math.abs(params.shift)} points`;
+    field('whatif-note').textContent = changed ? 'This projection uses your changes, not today\'s figures.' : '';
+    field('pool').innerHTML = [[cr(live.balance), 'credits in the pool'], [`${(live.drain * 100).toFixed(2)}%`, 'of the pool paid out each day'],
+      [cr(live.payoutToday), "today's payout to all holders"], [`${(proj.weightShare * 100).toFixed(3)}%`, 'of it is yours']]
+      .map(([v, l]) => `<div class="glass-panel"><strong>${v}</strong><span>${l}</span></div>`).join('');
+    // payout: the annual yield on the shares you hold (credits are not invested, so they are left out)
+    const yearly = value > 0 ? (proj.next * 365 / value) * 100 : 0;
+    // the projection on today's figures stays put; when the sliders change it, your prediction shows beside it
+    const baseProj = changed ? await getProjection(w.positions, { balance: defaults.balance, drain: defaults.drain, shift: 0 }) : proj;
+    const yearlyBase = value > 0 ? (baseProj.next * 365 / value) * 100 : 0;
+    field('yield-old').classList.toggle('frozen', changed); field('yield-pred').hidden = !changed;
+    roll(field('yield-n'), changed ? yearlyBase : yearly, { decimals: 2, flash: !changed });
+    if (changed) roll(field('yield-p'), yearly, { decimals: 2 });
+    field('yield-label').textContent = !all.length ? '' : changed ? `Your prediction: ${yearly >= yearlyBase ? '+' : '−'}${Math.abs(yearly - yearlyBase).toFixed(2)} points against the projection on today's figures.` : "Projection, on today's figures.";
+    field('yield-note').textContent = all.length
+      ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : `Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.`)
+      : 'Back a player and his shares start earning from the next payout.';
+    roll(field('next'), all.length ? proj.next : 0);
+    field('next-label').textContent = changed ? 'Predicted next payout' : 'Next payout';
+    field('next-was').textContent = changed && all.length ? cr(baseProj.next) : '';
+    field('next-note').textContent = all.length ? `One typical match each could make it anywhere from ${cr(proj.low)} to ${cr(proj.high)}.` : '';
+    field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of ${changed ? 'the' : 'today\'s'} ${cr(live.payoutToday)} credit payout.` : '';
+  };
+  await draw();
+  setInterval(draw, isDemo() ? 3000 : 20000);
+  field('whatif').addEventListener('input', draw);
+  field('reset-params').addEventListener('click', () => { param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3); param('shift').value = 0; draw(); });
+</script>
+</body>
+</html>
