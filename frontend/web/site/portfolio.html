@@ -141,6 +141,18 @@
       </div>
     </section>
 
+    <section class="glass-panel" aria-labelledby="div-title">
+      <div class="section-head"><h2 id="div-title">Dividends</h2><a class="button" href="dividends.html">All payouts and how it's worked out</a></div>
+      <div class="pool" data-field="pool"></div>
+      <h3>Payouts received</h3>
+      <div data-field="history"></div>
+    </section>
+
+    <section class="glass-panel" aria-labelledby="act-title" data-field="activity-card" hidden>
+      <h2 id="act-title">Recent activity</h2>
+      <ol class="rows" data-field="activity"></ol>
+    </section>
+
     <section class="glass-panel intro" aria-labelledby="intro-title" data-field="intro" hidden>
       <div class="section-head"><h2 id="intro-title">How the market works</h2><button class="button" type="button" data-field="intro-close">Got it</button></div>
       <ol class="steps">
@@ -202,6 +214,15 @@
     const params = readParams();
     const live = await getPool(0, params);
     const { w, rows: all, proj, value, cost, gain } = await portfolio(params);
+    field('pool').innerHTML = [[cr(live.balance), 'credits in the pool'], [`${(live.drain * 100).toFixed(2)}%`, 'of the pool paid out each day'],
+      [cr(live.payoutToday), "today's payout to all holders"], [`${(proj.weightShare * 100).toFixed(3)}%`, 'of it is yours']]
+      .map(([v, l]) => `<div class="glass-panel"><strong>${v}</strong><span>${l}</span></div>`).join('');
+    const when = (t) => new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
+    const paid = w.history.filter((h) => h.kind === 'dividend');
+    field('history').innerHTML = paid.length ? `<ol class="rows">${paid.slice(0, 5).map((h) => `<li class="mover"><span>${when(h.at)}</span><small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`).join('')}</ol>`
+      : '<p class="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC.</p>';
+    field('activity-card').hidden = !w.history.length;
+    field('activity').innerHTML = w.history.slice(0, 6).map((h) => `<li class="mover"><span>${h.kind === 'dividend' ? 'Daily payout' : `${h.kind === 'buy' ? 'Bought' : 'Sold'} ${h.shares} share${h.shares === 1 ? '' : 's'} of ${escape(h.name || '')}`}<small>${when(h.at)}</small></span><span class="e ${h.credits >= 0 ? 'gold' : ''}">${h.credits >= 0 ? '+' : '−'}${cr(Math.abs(h.credits))}</span></li>`).join('');
     const q = field('pos-filter').value.trim().toLowerCase(), by = field('pos-sort').value;
     const rows = all.filter((r) => !q || `${r.p.name} ${r.p.club}`.toLowerCase().includes(q))
       .sort((a, b) => by === 'name' ? a.p.name.localeCompare(b.p.name) : sorters[by](b) - sorters[by](a));
