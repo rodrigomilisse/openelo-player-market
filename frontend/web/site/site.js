@@ -18,7 +18,7 @@ export const param = (name) => new URLSearchParams(location.search).get(name);
 
 // One navigation for the whole app: three places and a More menu (header on a desktop, tab bar on a phone). Everything else is a
 // screen reached from them. Pages about the reader's money set `class="quiet"` on <body> (see site.css); there is no global mode.
-const NAV = [['index.html', 'This week'], ['rankings.html', 'Rankings'], ['portfolio.html', 'Portfolio']];
+const NAV = [['index.html', 'This week'], ['rankings.html', 'Rankings'], ['portfolio.html', 'Portfolio'], ['lab.html', 'Lab']];
 const MORE_LINKS = [
   ['leagues.html', 'Leagues'], ['compare.html', 'Compare'], ['watchlist.html', 'Watchlist'], ['activity.html', 'Activity'],
   ...(marketBackend ? [['account.html', 'Account']] : []), ['how.html', 'How it works'], ['about.html', 'About'], ['privacy.html', 'Privacy'], ['terms.html', 'Terms'],
@@ -335,9 +335,10 @@ const ICON = {
   search: ico('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
   week: ico('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'), rankings: ico('<path d="M5 20V10M12 20V4M19 20v-7"/>'),
   portfolio: ico('<path d="M12 3v9h9a9 9 0 1 1-9-9zM15 3.5A9 9 0 0 1 20.5 9H15z"/>'),
+  lab: ico('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>'),
   more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
 };
-const TABS = [['index.html', 'This week', 'week'], ['rankings.html', 'Rankings', 'rankings'], ['portfolio.html', 'Portfolio', 'portfolio']];
+const TABS = [['index.html', 'This week', 'week'], ['rankings.html', 'Rankings', 'rankings'], ['portfolio.html', 'Portfolio', 'portfolio'], ['lab.html', 'Lab', 'lab']];
 
 function buildTabs(here, file) {
   document.body.insertAdjacentHTML('beforeend', `

@@ -297,6 +297,6 @@ tr.cash td { color: var(--muted); }
 .lab-table input { max-width: 96px; text-align: right; }
 .lab-table th { white-space: normal; }
 .ghost { border: 1px dashed var(--line, rgba(255,255,255,.25)); }
-.badge-ghost { font-size: 12px; font-weight: 600; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; border: 1px dashed currentColor; color: var(--muted); vertical-align: middle; margin-left: 6px; }
+.badge-ghost-unused { font-size: 12px; font-weight: 600; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; border: 1px dashed currentColor; color: var(--muted); vertical-align: middle; margin-left: 6px; }
 .lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 32px; margin: 12px 0; }
 .lab-grid h3 { margin: 0 0 6px; font-size: 15px; }

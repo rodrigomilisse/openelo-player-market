@@ -57,6 +57,12 @@
   .pf-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(var(--well), 0.35); align-self: center }
   .pf-tabs a { padding: 5px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; text-decoration: none }
   .pf-tabs a[aria-current=page] { color: var(--ink); background: rgba(var(--well), 0.7) }
+  .stat-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 16px; margin: 12px 0 }
+  .stat-in label { display: grid; gap: 4px; color: var(--muted); font-size: 14px }
+  .stat-in input, .stat-in select, .lab-table input { background: rgba(var(--well), 0.4); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; padding: 8px 10px; width: 100% }
+  .lab-table input { width: 6.5em; text-align: right }
+  .ghost { border-style: dashed }
+  .badge-ghost-unused { font: 600 12px var(--ui); padding: 2px 8px; border: 1px dashed currentColor; border-radius: 999px; color: var(--muted); vertical-align: middle; margin-left: 6px }
 </style>
 <link rel="stylesheet" href="mobile.css" media="(max-width: 860px), (max-height: 500px)">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
@@ -70,10 +76,9 @@
     <section class="mhead" aria-labelledby="lab-title">
       <div>
         <h1 id="lab-title">Lab</h1>
-        <p class="lede">Try changes to the pool or to ratings and see what they would do to your payout. Nothing here changes your account.</p>
+        <p class="lede">Try changes to the pool or to your players and see what they would do to your payout. Nothing here changes your account.</p>
         <p class="preview-note"><strong>Mock model.</strong> Pool size, drain and payouts are illustrative. The real rules are still being set.</p>
       </div>
-      <nav class="pf-tabs" aria-label="Portfolio sections"><a href="portfolio.html">Portfolio</a><a href="lab.html" aria-current="page">Lab</a></nav>
     </section>
 
     <section class="glass-panel payout" aria-labelledby="next-title">
@@ -90,14 +95,43 @@
         <form class="whatif" data-field="whatif" aria-label="Change what the projection assumes" onsubmit="return false">
           <label>Credits in the pool <input type="number" min="0" step="any" inputmode="decimal" data-param="balance"></label>
           <label>Paid out each day, % of the pool <input type="number" min="0" max="100" step="0.05" inputmode="decimal" data-param="drain"></label>
-          <label>Your players' ratings move by <output data-field="shift-out">0 points</output>
-            <input type="range" min="-100" max="100" step="5" value="0" data-param="shift" aria-label="Rating change in points for all your players"></label>
         </form>
         <div class="actions">
           <button class="button" type="button" data-field="reset-params" hidden>Back to today's figures</button>
         </div>
         <p class="whatif-note" role="status" data-field="whatif-note"></p>
       </div>
+    </section>
+
+    <section class="glass-panel" aria-labelledby="avg-title">
+      <h2 id="avg-title">All your players</h2>
+      <p class="section-lede">Change goals, assists and national-team minutes for everyone you hold at once. A goal per 90 is worth 119 rating points, an assist 59, and playing all of his nation's matches up to 100. A player you set below keeps his own numbers.</p>
+      <div class="stat-in" data-field="avg">
+        <label>Goals per 90, change<input type="number" step="0.05" min="-1" max="2" inputmode="decimal" value="0" data-avg="g"></label>
+        <label>Assists per 90, change<input type="number" step="0.05" min="-1" max="2" inputmode="decimal" value="0" data-avg="a"></label>
+        <label>National-team minutes, change in %<input type="number" step="5" min="-100" max="100" inputmode="numeric" value="0" data-avg="nt"></label>
+      </div>
+      <p data-field="avg-sum"></p>
+    </section>
+
+    <section class="glass-panel" aria-labelledby="each-title">
+      <h2 id="each-title">Player by player</h2>
+      <div data-field="lab-rows"></div>
+    </section>
+
+    <section class="glass-panel ghost" aria-labelledby="ghost-title">
+      <h2 id="ghost-title">If you bought a player</h2>
+      <p class="section-lede">Describe a player you don't hold, and how many shares, and see how your portfolio would move. He is only a profile for the projection above; nothing is bought.</p>
+      <div class="stat-in" data-field="ghost">
+        <label>Name<input type="text" maxlength="40" value="New player" data-ghost="name"></label>
+        <label>Club rating<input type="number" step="10" min="1000" max="2500" value="1900" data-ghost="club"></label>
+        <label>Playing time<select data-ghost="sel"><option value="regular">Regular starter</option><option value="rotation">Rotation</option><option value="bench">Bench</option></select></label>
+        <label>Shares<input type="number" step="1" min="0" value="0" data-ghost="shares"></label>
+        <label>Goals per 90<input type="number" step="0.05" min="0" max="2" value="0.3" data-ghost="g"></label>
+        <label>Assists per 90<input type="number" step="0.05" min="0" max="2" value="0.2" data-ghost="a"></label>
+        <label>National-team minutes, %<input type="number" step="5" min="0" max="100" value="20" data-ghost="nt"></label>
+      </div>
+      <p data-field="ghost-sum"></p>
     </section>
 
     <section class="glass-panel" aria-labelledby="pool-title">
@@ -114,9 +148,10 @@
   <div data-shell="footer"></div>
 </div>
 <script type="module">
-  import { shell, field } from './site.js';
+  import { shell, field, escape, number } from './site.js';
   import { getPool, getProjection } from './api.js';
-  import { boxScene, portfolio, cr, countdown, isDemo, roll } from './market-ui.js';
+  import { boxScene, portfolio, cr, countdown, isDemo, roll, tradeUrl } from './market-ui.js';
+  import { statShift, ghostRating, SELECTION } from './mock.js';
   shell();
   const pool = await getPool();
   const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
@@ -124,45 +159,82 @@
   param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3);
   const readParams = () => {
     const num = (name, fallback) => { const v = parseFloat(param(name).value); return Number.isFinite(v) && v >= 0 ? v : fallback; };
-    return { balance: num('balance', defaults.balance), drain: Math.min(1, num('drain', defaults.drain * 100) / 100), shift: parseFloat(param('shift').value) || 0 };
+    return { balance: num('balance', defaults.balance), drain: Math.min(1, num('drain', defaults.drain * 100) / 100), shift: 0 };
   };
   const differs = (a, b) => Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b));
+  const sgn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
   countdown(field('clock'), pool.nextPayoutAt);
-  let sceneOn = false;
+  const avg = { g: 0, a: 0, nt: 0 }, over = {}, ghost = { name: 'New player', club: 1900, sel: 'regular', g: 0.3, a: 0.2, nt: 20, shares: 0 };
+  const eff = (id) => over[id] || avg;
+  let sceneOn = false, rowsSig = '';
   const draw = async () => {
     if (!sceneOn) { sceneOn = true; boxScene(); }
     const params = readParams();
-    const live = await getPool(0, params);
-    const { w, rows: all, proj, value } = await portfolio(params);
-    const changed = differs(params.balance, defaults.balance) || differs(params.drain, defaults.drain) || params.shift !== 0;
+    const { w, rows: all, value } = await portfolio();
+    const gRating = ghostRating({ club: ghost.club, selection: SELECTION[ghost.sel] ?? 0, g: ghost.g, a: ghost.a, nt: ghost.nt });
+    const positions = Object.fromEntries(all.map((r) => [r.id, { shares: r.shares, shift: statShift(eff(r.id)) }]));
+    if (ghost.shares > 0) positions.ghost = { shares: ghost.shares, ghost: { name: ghost.name.trim() || 'New player', rating: gRating } };
+    const proj = await getProjection(positions, params);
+    const baseProj = await getProjection(w.positions, { balance: defaults.balance, drain: defaults.drain, shift: 0 });
+    const live = await getPool(proj.myWeight, params);
+    const realNext = proj.rows.filter((r) => !r.ghost).reduce((s, r) => s + r.next, 0);
+    const ghostRow = proj.rows.find((r) => r.ghost);
+    const changed = differs(params.balance, defaults.balance) || differs(params.drain, defaults.drain) || Object.values(positions).some((x) => x.shift) || !!ghostRow;
     field('reset-params').hidden = !changed;
-    field('shift-out').textContent = `${params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}${Math.abs(params.shift)} points`;
     field('whatif-note').textContent = changed ? 'This projection uses your changes, not today\'s figures.' : '';
     field('pool').innerHTML = [[cr(live.balance), 'credits in the pool'], [`${(live.drain * 100).toFixed(2)}%`, 'of the pool paid out each day'],
       [cr(live.payoutToday), "today's payout to all holders"], [`${(proj.weightShare * 100).toFixed(3)}%`, 'of it is yours']]
       .map(([v, l]) => `<div class="glass-panel"><strong>${v}</strong><span>${l}</span></div>`).join('');
-    // payout: the annual yield on the shares you hold (credits are not invested, so they are left out)
-    const yearly = value > 0 ? (proj.next * 365 / value) * 100 : 0;
-    // the projection on today's figures stays put; when the sliders change it, your prediction shows beside it
-    const baseProj = changed ? await getProjection(w.positions, { balance: defaults.balance, drain: defaults.drain, shift: 0 }) : proj;
+    const yearly = value > 0 ? (realNext * 365 / value) * 100 : 0;
     const yearlyBase = value > 0 ? (baseProj.next * 365 / value) * 100 : 0;
     field('yield-old').classList.toggle('frozen', changed); field('yield-pred').hidden = !changed;
     roll(field('yield-n'), changed ? yearlyBase : yearly, { decimals: 2, flash: !changed });
     if (changed) roll(field('yield-p'), yearly, { decimals: 2 });
-    field('yield-label').textContent = !all.length ? '' : changed ? `Your prediction: ${yearly >= yearlyBase ? '+' : '−'}${Math.abs(yearly - yearlyBase).toFixed(2)} points against the projection on today's figures.` : "Projection, on today's figures.";
-    field('yield-note').textContent = all.length
-      ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : `Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.`)
-      : 'Back a player and his shares start earning from the next payout.';
-    roll(field('next'), all.length ? proj.next : 0);
+    field('yield-label').textContent = !all.length ? 'Back a player to see a yield. You can still try buying a player below.' : changed ? `Your prediction: ${yearly >= yearlyBase ? '+' : '−'}${Math.abs(yearly - yearlyBase).toFixed(2)} points against the projection on today's figures.` : "Projection, on today's figures.";
+    field('yield-note').textContent = all.length ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : 'Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.') : '';
+    roll(field('next'), proj.next);
     field('next-label').textContent = changed ? 'Predicted next payout' : 'Next payout';
-    field('next-was').textContent = changed && all.length ? cr(baseProj.next) : '';
-    field('next-note').textContent = all.length ? `One typical match each could make it anywhere from ${cr(proj.low)} to ${cr(proj.high)}.` : '';
-    field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of ${changed ? 'the' : 'today\'s'} ${cr(live.payoutToday)} credit payout.` : '';
+    field('next-was').textContent = changed ? cr(baseProj.next) : '';
+    field('next-note').textContent = ghostRow ? `Of that, ${cr(ghostRow.next)} comes from ${escape(ghostRow.name)}. He also dilutes everyone else's share.` : '';
+    field('share').textContent = `You would hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight, so you get that much of the ${cr(live.payoutToday)} credit payout.`;
+    field('avg-sum').innerHTML = `That is <strong class="gold">${sgn(statShift(avg))}</strong> rating points for everyone without their own numbers.`;
+    field('ghost-sum').innerHTML = `${escape(ghost.name.trim() || 'New player')} would be rated <strong class="gold">${number.format(gRating)}</strong>. ` + (ghost.shares > 0 ? `Your next payout would go from <strong>${cr(baseProj.next)}</strong> to <strong class="gold">${cr(proj.next)}</strong>, of which ${cr(ghostRow ? ghostRow.next : 0)} is his.` : 'Enter how many shares to see how your payout would move.');
+    // the player table is built once per set of holdings, so typing in a box is never interrupted; the cells beside it are updated each time
+    const sig = all.map((r) => `${r.id}:${r.shares}`).join();
+    if (sig !== rowsSig) {
+      rowsSig = sig;
+      field('lab-rows').innerHTML = all.length ? `<div class="table-wrap"><table class="lab-table"><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th><th scope="col">Goals per 90, change</th><th scope="col">Assists per 90, change</th><th scope="col">National minutes, change %</th><th class="num" scope="col">Rating</th><th class="num" scope="col">Next payout</th></tr></thead><tbody>${all.map((r) => `<tr data-id="${escape(r.id)}">
+        <td><a href="${tradeUrl(r.id)}">${escape(r.p.name)}</a><small>${escape(r.p.club)}<span data-own hidden> · <button type="button" class="link" data-reset>use the average</button></span></small></td>
+        <td class="num">${number.format(r.shares)}</td>
+        <td><input type="number" data-k="g" step="0.05" min="-1" max="2" aria-label="${escape(r.p.name)}: goals per 90, change"></td>
+        <td><input type="number" data-k="a" step="0.05" min="-1" max="2" aria-label="${escape(r.p.name)}: assists per 90, change"></td>
+        <td><input type="number" data-k="nt" step="5" min="-100" max="100" aria-label="${escape(r.p.name)}: national-team minutes, change in percent"></td>
+        <td class="num" data-rating></td><td class="num gold" data-next></td></tr>`).join('')}<tr class="cash"><td><strong>Total</strong></td><td></td><td></td><td></td><td></td><td></td><td class="num gold" data-total></td></tr></tbody></table></div>`
+        : '<p class="empty">You don\'t hold anyone yet. <a href="rankings.html">Browse players</a> to try changes on them, or try buying a player below.</p>';
+    }
+    for (const tr of field('lab-rows').querySelectorAll('tr[data-id]')) {
+      const r = all.find((x) => x.id === tr.dataset.id); if (!r) continue;
+      const e = eff(r.id), row = proj.rows.find((x) => x.id === r.id);
+      tr.querySelectorAll('input').forEach((i) => { if (document.activeElement !== i) i.value = e[i.dataset.k]; });
+      tr.querySelector('[data-own]').hidden = !over[r.id];
+      tr.querySelector('[data-rating]').textContent = statShift(e) ? `${number.format(r.p.rating)} ${sgn(statShift(e))} → ${number.format(r.p.rating + statShift(e))}` : number.format(r.p.rating);
+      tr.querySelector('[data-next]').textContent = cr(row ? row.next : 0);
+    }
+    const tot = field('lab-rows').querySelector('[data-total]'); if (tot) tot.textContent = cr(realNext);
   };
   await draw();
   setInterval(draw, isDemo() ? 3000 : 20000);
   field('whatif').addEventListener('input', draw);
-  field('reset-params').addEventListener('click', () => { param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3); param('shift').value = 0; draw(); });
+  const num = (el) => { const v = parseFloat(el.value); return Number.isFinite(v) ? v : 0; };
+  field('avg').addEventListener('input', (e) => { const k = e.target.dataset.avg; if (k) { avg[k] = num(e.target); draw(); } });
+  field('lab-rows').addEventListener('input', (e) => { const tr = e.target.closest('tr[data-id]'), k = e.target.dataset.k; if (tr && k) { const id = tr.dataset.id; over[id] = { ...(over[id] || avg), [k]: num(e.target) }; draw(); } });
+  field('lab-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-reset]'); if (b) { delete over[b.closest('tr').dataset.id]; draw(); } });
+  field('ghost').addEventListener('input', (e) => { const k = e.target.dataset.ghost; if (k) { ghost[k] = k === 'sel' || k === 'name' ? e.target.value : k === 'shares' ? Math.max(0, Math.round(num(e.target))) : num(e.target); draw(); } });
+  field('reset-params').addEventListener('click', () => {
+    param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3);
+    Object.assign(avg, { g: 0, a: 0, nt: 0 }); for (const k of Object.keys(over)) delete over[k]; ghost.shares = 0;
+    document.querySelectorAll('[data-avg]').forEach((i) => { i.value = 0; }); document.querySelector('[data-ghost="shares"]').value = 0; draw();
+  });
 </script>
 </body>
 </html>

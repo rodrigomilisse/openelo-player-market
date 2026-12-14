@@ -33,14 +33,14 @@ export function Lab() {
   const [params, setParams] = useState<Required<PayoutParams>>(base);
   const [avg, setAvg] = useState<Stat>(ZERO);
   const [over, setOver] = useState<Record<string, Stat>>({});
-  const [ghost, setGhost] = useState({ club: 1900, sel: 'regular', g: 0.3, a: 0.2, nt: 20, shares: 0 });
+  const [ghost, setGhost] = useState({ name: 'New player', club: 1900, sel: 'regular', g: 0.3, a: 0.2, nt: 20, shares: 0 });
   const rows = Object.entries(w.positions).filter(([, p]) => p.shares > 0).map(([id, p]) => { const m = marketOf(id); return { id, shares: p.shares, m, value: p.shares * toCents(m?.price ?? 0) }; }).sort((a, b) => b.value - a.value);
   const value = rows.reduce((s, r) => s + r.value, 0);
   const eff = (id: string) => over[id] ?? avg;
   const gRating = ghostRating({ club: ghost.club, selection: SELECTION[ghost.sel] ?? 0, g: ghost.g, a: ghost.a, nt: ghost.nt });
   const positions = useMemo(() => {
     const o: Record<string, any> = Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares, shift: statShift(over[r.id] ?? avg) }]));
-    if (ghost.shares > 0) o.ghost = { shares: ghost.shares, ghost: { name: 'Ghost', rating: gRating } };
+    if (ghost.shares > 0) o.ghost = { shares: ghost.shares, ghost: { name: ghost.name.trim() || 'New player', rating: gRating } };
     return o;
   }, [rows.map((r) => `${r.id}:${r.shares}`).join(), avg, over, ghost.shares, gRating]);
   const baseOnly = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }])), [rows.map((r) => `${r.id}:${r.shares}`).join()]);
@@ -67,9 +67,9 @@ export function Lab() {
               <span className={`big rating ${changed ? 'frozen' : ''}`} style={{ alignItems: 'baseline', gap: 4 }}><Live value={changed ? yearlyBase : yearly} decimals={2} flash={!changed} /><span>%</span><span className="muted yr">a year</span></span>
               {changed && <span className="big pred" style={{ alignItems: 'baseline', gap: 4 }}><span aria-hidden="true" className="muted arrow">→</span><Live value={yearly} decimals={2} /><span>%</span><span className="muted yr">a year</span></span>}
             </div>
-            <p className="small" style={{ marginTop: 6, color: changed ? 'var(--ink)' : 'var(--muted)' }}>{rows.length ? (changed ? <>Your prediction: <b>{yearly >= yearlyBase ? '+' : '−'}{Math.abs(yearly - yearlyBase).toFixed(2)} points</b> against the projection on today’s figures.</> : 'Projection, on today’s figures.') : 'Back a player to see a yield. You can still try a ghost below.'}</p>
+            <p className="small" style={{ marginTop: 6, color: changed ? 'var(--ink)' : 'var(--muted)' }}>{rows.length ? (changed ? <>Your prediction: <b>{yearly >= yearlyBase ? '+' : '−'}{Math.abs(yearly - yearlyBase).toFixed(2)} points</b> against the projection on today’s figures.</> : 'Projection, on today’s figures.') : 'Back a player to see a yield. You can still try buying a player below.'}</p>
             <p style={{ marginTop: 10 }}>{changed ? 'Predicted next payout ' : 'Next payout '}{changed && <s className="muted" style={{ marginRight: 6 }}>{credits(baseProj.next)}</s>}<b className="rating"><Live value={proj.next} /></b> credits{changed ? ' (predicted)' : ''}, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC.</p>
-            {ghostRow && <p className="small muted">Of that, {credits(ghostRow.next)} comes from the ghost. It also dilutes everyone else’s share.</p>}
+            {ghostRow && <p className="small muted">Of that, {credits(ghostRow.next)} comes from {ghostRow.name}. He also dilutes everyone else’s share.</p>}
             <p className="small muted" style={{ marginTop: 6 }}>You would hold {pct(proj.weightShare)} of all the rating weight, so you get that much of the {credits(pool.payoutToday)} credit payout.</p>
           </div>
           <div>
@@ -91,7 +91,7 @@ export function Lab() {
 
       <section className="panel" aria-labelledby="lab-each">
         <h2 id="lab-each">Player by player</h2>
-        {rows.length === 0 ? <p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> to try changes on them, or try the ghost below.</p> : (
+        {rows.length === 0 ? <p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> to try changes on them, or try buying a player below.</p> : (
           <div style={{ overflowX: 'auto' }}><table className="lab-table"><thead><tr><th>Player</th><th className="num">Shares</th><th>Goals per 90, change</th><th>Assists per 90, change</th><th>National minutes, change %</th><th className="num">Rating</th><th className="num">Next payout</th></tr></thead>
             <tbody>{rows.map((r) => { const e = eff(r.id), x = rowOf(r.id), own = !!over[r.id]; return (
               <tr key={r.id}>
@@ -108,15 +108,16 @@ export function Lab() {
       </section>
 
       <section className="panel ghost" aria-labelledby="lab-ghost">
-        <div className="intro-head"><h2 id="lab-ghost">Ghost <span className="badge-ghost">does not exist</span></h2><span className="tiny faint">Market: 0 shares held by anyone</span></div>
-        <p className="small muted">A made-up player to try a holding that isn’t on the market. Set his numbers and how many shares you would hold. He joins the projection above and is never traded.</p>
+        <h2 id="lab-ghost">If you bought a player</h2>
+        <p className="small muted">Describe a player you don’t hold, and how many shares, and see how your portfolio would move. He is only a profile for the projection above; nothing is bought.</p>
         <div className="stat-in">
+          <label>Name<input type="text" value={ghost.name} maxLength={40} onChange={(e) => setGhost((g) => ({ ...g, name: e.target.value }))} /></label>
           <label>Club rating<input type="number" step={10} min={1000} max={2500} value={ghost.club} onChange={(e) => setGhost((g) => ({ ...g, club: e.target.valueAsNumber || 0 }))} /></label>
           <label>Playing time<select value={ghost.sel} onChange={(e) => setGhost((g) => ({ ...g, sel: e.target.value }))}><option value="regular">Regular starter</option><option value="rotation">Rotation</option><option value="bench">Bench</option></select></label>
-          <label>Shares you would hold<input type="number" step={1} min={0} value={ghost.shares} onChange={(e) => setGhost((g) => ({ ...g, shares: Math.max(0, Math.round(e.target.valueAsNumber || 0)) }))} /></label>
+          <label>Shares<input type="number" step={1} min={0} value={ghost.shares} onChange={(e) => setGhost((g) => ({ ...g, shares: Math.max(0, Math.round(e.target.valueAsNumber || 0)) }))} /></label>
         </div>
         <Stats v={{ g: ghost.g, a: ghost.a, nt: ghost.nt }} onChange={(s) => setGhost((g) => ({ ...g, ...s }))} id="ghost" absolute />
-        <p className="small">Rating <b className="rating">{int(gRating)}</b>. {ghost.shares > 0 ? <>Next payout from {int(ghost.shares)} shares: <b className="rating">{credits(ghostRow?.next ?? 0)}</b>.</> : 'Held: 0 shares. Add shares to see what he would pay.'}</p>
+        <p className="small">{ghost.name.trim() || 'New player'} would be rated <b className="rating">{int(gRating)}</b>. {ghost.shares > 0 ? <>Your next payout would go from <b>{credits(baseProj.next)}</b> to <b className="rating">{credits(proj.next)}</b>, of which {credits(ghostRow?.next ?? 0)} is his.</> : 'Enter how many shares to see how your payout would move.'}</p>
       </section>
 
       <section className="panel" aria-labelledby="pool-t">

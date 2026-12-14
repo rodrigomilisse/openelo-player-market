@@ -94,23 +94,40 @@
       <ol class="match-list" data-field="matches"></ol>
     </section>
 
-    <div class="pair">
-      <section class="glass-panel transfer" aria-labelledby="transfer-title">
-        <h2 id="transfer-title">If he moved</h2>
-        <p class="section-lede">Swap his club's rating for another club's and choose how often he would play. Everything else in his rating stays as it is today.</p>
-        <div class="rumours" data-field="rumours"></div>
-        <div class="transfer-controls">
-          <label class="visually-hidden" for="transfer-club">Club</label>
-          <select id="transfer-club" data-field="transfer-club"></select>
-          <div class="seg" role="radiogroup" aria-label="How often he would play" data-field="transfer-role">
-            <button type="button" role="radio" aria-checked="true" data-role="same">As now</button>
-            <button type="button" role="radio" aria-checked="false" data-role="rotation">Rotation</button>
-            <button type="button" role="radio" aria-checked="false" data-role="bench">Bench</button>
+    <section class="glass-panel transfer playerlab" aria-labelledby="transfer-title">
+      <div class="section-head"><h2 id="transfer-title"><span data-field="lab-name">Player</span> lab</h2><button class="button" type="button" data-field="lab-reset" hidden>Back to today</button></div>
+      <p class="section-lede">Change what he does and see where his rating would land. A projection, not a forecast. Changes to his output count in full here; the real formula pulls a player with few minutes back towards the average.</p>
+      <div class="rumours" data-field="rumours"></div>
+      <div class="lab-grid">
+        <div>
+          <h3>Club and playing time</h3>
+          <div class="transfer-controls">
+            <label class="visually-hidden" for="transfer-club">Club</label>
+            <select id="transfer-club" data-field="transfer-club"></select>
+            <div class="seg" role="radiogroup" aria-label="How often he would play" data-field="transfer-role">
+              <button type="button" role="radio" aria-checked="true" data-role="same">As now</button>
+              <button type="button" role="radio" aria-checked="false" data-role="rotation">Rotation</button>
+              <button type="button" role="radio" aria-checked="false" data-role="bench">Bench</button>
+            </div>
           </div>
         </div>
-        <p class="transfer-sum" data-field="transfer-sum" aria-live="polite"></p>
-        <p class="preview-note">A projection, not a forecast: after a real move his rating takes the new club's rating at once, and his selection bonus follows over the next matches.</p>
-      </section>
+        <div>
+          <h3>Goals and assists</h3>
+          <div class="stat-in">
+            <label>Goals per 90, change<input type="number" step="0.05" min="-1" max="2" value="0" data-stat="g"></label>
+            <label>Assists per 90, change<input type="number" step="0.05" min="-1" max="2" value="0" data-stat="a"></label>
+          </div>
+        </div>
+        <div>
+          <h3>National team</h3>
+          <div class="stat-in"><label>Minutes for his nation, change in %<input type="number" step="5" min="-100" max="100" value="0" data-stat="nt"></label></div>
+          <p class="preview-note" data-field="nation-note"></p>
+        </div>
+      </div>
+      <p class="transfer-sum" data-field="transfer-sum" aria-live="polite"></p>
+    </section>
+
+    <div class="pair">
       <section class="neighbours glass-panel" aria-labelledby="neighbours-title">
         <h2 id="neighbours-title">Around him in the world rankings</h2>
         <ol class="neighbour-list" data-field="neighbours"></ol>

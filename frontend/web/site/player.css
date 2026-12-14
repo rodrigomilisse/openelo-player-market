@@ -105,3 +105,11 @@
   .change { grid-row: 2 / 4; grid-column: 2 }
 }
 @media (prefers-reduced-motion: reduce) { .equation .part, .equation .total { opacity: 1; transform: none; transition: none } }
+
+/* Player lab: club, output and national-team controls side by side */
+.lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 32px; margin: 12px 0 }
+.lab-grid h3 { margin: 0 0 6px; font-size: 16px }
+.stat-in { display: grid; gap: 12px; margin: 8px 0 }
+.stat-in label { display: grid; gap: 4px; color: var(--muted); font-size: 14px }
+.stat-in input { background: rgba(var(--well), 0.4); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; padding: 8px 10px; width: 100% }
+.playerlab .transfer-controls { display: grid; gap: 10px }

@@ -2,6 +2,7 @@
 import { immersive, curveFormation, textFormation, fieldFormation } from './scene.js';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 import { getPlayer, getClubs } from './api.js';
+import { GOAL_PTS, ASSIST_PTS } from './mock.js';
 import { badge, crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
 
 shell();
@@ -173,31 +174,46 @@ async function renderTransfer(p) {
   const byLeague = {};
   clubs.filter((c) => c.id !== p.club.id).forEach((c) => (byLeague[c.league.name] ||= []).push(c));
   const rumoured = clubs.filter((c) => p.rumours.includes(c.id));
-  select.innerHTML = (rumoured.length ? `<optgroup label="Rumoured">${rumoured.map((c) => `<option value="${c.id}">${escape(c.name)} (${number.format(c.rating)})</option>`).join('')}</optgroup>` : '')
+  select.innerHTML = `<option value="same">Stays at ${escape(p.club.name)} (${number.format(p.parts.length ? p.parts[0].value : p.club.rating)})</option>` + (rumoured.length ? `<optgroup label="Rumoured">${rumoured.map((c) => `<option value="${c.id}">${escape(c.name)} (${number.format(c.rating)})</option>`).join('')}</optgroup>` : '')
     + Object.entries(byLeague).map(([league, list]) => `<optgroup label="${escape(league)}">${list.map((c) => `<option value="${c.id}">${escape(c.name)} (${number.format(c.rating)})</option>`).join('')}</optgroup>`).join('');
   const strongest = clubs.find((c) => c.id !== p.club.id);
-  select.value = (rumoured[0] || strongest).id;
+  select.value = 'same';
   field('rumours').innerHTML = rumoured.length
     ? `<span>Linked with</span>${rumoured.map((c) => `<button type="button" class="rumour" data-club="${c.id}" aria-pressed="false">${escape(c.name)}</button>`).join('')}`
     : '';
   const parts = Object.fromEntries(p.parts.map((x) => [x.key, x.value]));
   const selectionFor = { same: parts.selection, rotation: Math.min(parts.selection, -110), bench: Math.min(parts.selection, -230) };
   let role = 'same';
+  field('lab-name').textContent = p.shortName;
+  field('nation-note').textContent = `Choosing another national team needs each nation's rating and whether he is already tied to ${p.nation} by a competitive match. The rating service doesn't send either yet, so for now he stays with ${p.nation}.`;
+  const stat = { g: 0, a: 0, nt: 0 };
   const update = () => {
-    const club = clubs.find((c) => c.id === select.value);
+    const club = select.value === 'same' ? { name: p.club.name, rating: p.parts.length ? p.parts[0].value : p.club.rating, base: p.parts.length ? p.parts[0].value : p.club.base } : clubs.find((c) => c.id === select.value);
     const selection = selectionFor[role];
-    const rest = parts.goals + parts.national + parts.absence;
+    const dGoals = Math.round(GOAL_PTS * stat.g + ASSIST_PTS * stat.a), dNat = Math.round(stat.nt);
+    const rest = parts.goals + dGoals + parts.national + dNat + parts.absence;
     const counted = club.base ?? club.rating;   // clubs.json "base": anchor + weight x (rating - anchor), what the equation's club part uses
     const projected = counted + selection + rest;
     const change = projected - p.rating;
+    const stays = select.value === 'same';
     field('transfer-sum').innerHTML = `<span class="club">${number.format(counted)}</span><span class="op">${escape(club.name)} counted</span>`
-      + `<span>${signed(selection)}</span><span class="op">${role === 'same' ? 'as now' : role}</span>`
-      + `<span>${signed(rest)}</span><span class="op">the rest</span><span class="op">=</span>`
+      + `<span>${signed(selection)}</span><span class="op">${role === 'same' ? 'playing time as now' : `${role}`}</span>`
+      + `<span>${signed(parts.goals + dGoals)}</span><span class="op">goals and assists</span>`
+      + `<span>${signed(parts.national + dNat)}</span><span class="op">national team</span>`
+      + `<span>${signed(parts.absence)}</span><span class="op">absence</span><span class="op">=</span>`
       + `<span class="projected">${number.format(projected)}</span><span class="${direction(change)}">${signed(change)}</span>`
-      + `<small>${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change)} from today's ${number.format(p.rating)}, ${counted > (p.club.base ?? p.club.rating) ? 'a step up' : 'a step down'} from ${escape(p.club.name)} (${number.format(club.rating)} against ${number.format(p.club.rating)}; a player counts 70% of that gap).</small>`;
+      + `<small>${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change)} from today's ${number.format(p.rating)}${stays ? '' : `, ${counted > (p.club.base ?? p.club.rating) ? 'a step up' : 'a step down'} from ${escape(p.club.name)}`}.</small>`;
+    field('lab-reset').hidden = !(select.value !== 'same' || role !== 'same' || stat.g || stat.a || stat.nt);
     document.querySelectorAll('.rumour').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.club === select.value)));
   };
   select.addEventListener('change', update);
+  document.querySelector('.playerlab').addEventListener('input', (e) => { const k = e.target.dataset.stat; if (k) { const v = parseFloat(e.target.value); stat[k] = Number.isFinite(v) ? v : 0; update(); } });
+  field('lab-reset').addEventListener('click', () => {
+    select.value = 'same'; role = 'same'; Object.assign(stat, { g: 0, a: 0, nt: 0 });
+    document.querySelectorAll('[data-stat]').forEach((i) => { i.value = 0; });
+    field('transfer-role').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.role === 'same')));
+    update();
+  });
   field('rumours').addEventListener('click', (event) => {
     const button = event.target.closest('.rumour');
     if (button) { select.value = button.dataset.club; update(); }
