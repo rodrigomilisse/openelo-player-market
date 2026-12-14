@@ -286,3 +286,7 @@ tr.cash td { color: var(--muted); }
 .yield .frozen { opacity: 0.5; font-size: 34px; text-decoration: line-through; text-decoration-thickness: 2px; }
 .yield .pred { color: var(--ink); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 8px; }
 .yield .pred .arrow { font-size: 0.5em; margin-right: 4px; }
+
+.pay-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px 40px; align-items: start; margin-top: 8px; }
+@media (max-width: 760px) { .pay-cols { grid-template-columns: minmax(0, 1fr); } }
+.panel + .panel { margin-top: 16px; }

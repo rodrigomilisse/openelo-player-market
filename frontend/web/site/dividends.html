@@ -51,11 +51,6 @@
     <div class="pool" data-field="pool"></div>
 
 
-    <section class="glass-panel" aria-labelledby="proj-title">
-      <div class="section-head"><h2 id="proj-title">Your next payout, player by player</h2></div>
-      <p class="section-lede">If ratings stay as they are until the payout. The bar shows what one typical match (about 14 points either way) would do.</p>
-      <div data-field="proj"></div>
-    </section>
 
     <section class="glass-panel" aria-labelledby="hist-title">
       <h2 id="hist-title">Payouts received</h2>
@@ -84,14 +79,6 @@
       [cr(pool.payoutToday), "today's payout to all holders"], [`${(proj.weightShare * 100).toFixed(3)}%`, 'of it is yours']]
       .map(([v, l]) => `<div class="glass-panel"><strong>${v}</strong><span>${l}</span></div>`).join('');
     const hi = Math.max(0.01, ...proj.rows.map((r) => r.high));
-    field('proj').innerHTML = proj.rows.length ? `<div class="table-wrap"><table><thead><tr><th scope="col">Player</th><th class="num" scope="col">Shares</th>
-      <th class="num" scope="col">Weight share</th><th scope="col">One match either way</th><th class="num" scope="col">Next payout</th></tr></thead><tbody>${proj.rows.sort((a, b) => b.next - a.next).map((r) => `<tr>
-      <td><a href="${tradeUrl(r.id)}">${escape(r.name)}</a><small>${escape(r.club)} · ${number.format(r.rating)}</small></td><td class="num">${number.format(r.shares)}</td>
-      <td class="num muted">${(r.weightShare * 100).toFixed(4)}%</td>
-      <td class="bar"><div class="range-bar" title="${cr(r.low)} to ${cr(r.high)}"><i style="left:${r.low / hi * 100}%;right:${100 - r.high / hi * 100}%"></i><b style="left:${r.next / hi * 100}%"></b></div></td>
-      <td class="num gold money">${cr(r.next)}</td></tr>`).join('')}
-      <tr><td><strong>Total</strong></td><td></td><td class="num muted">${(proj.weightShare * 100).toFixed(4)}%</td><td class="muted">${cr(proj.low)} to ${cr(proj.high)}</td><td class="num gold money">${cr(proj.next)}</td></tr></tbody></table></div>`
-      : '<p class="empty">Nothing to pay yet. <a href="rankings.html">Back a player</a> and his next payout shows here.</p>';
     const paid = w.history.filter((h) => h.kind === 'dividend');
     const row = (h) => `<li class="mover"><span>${new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
       <small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`;

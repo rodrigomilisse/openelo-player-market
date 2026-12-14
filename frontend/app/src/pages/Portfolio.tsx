@@ -69,9 +69,8 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const baseProj = useMemo(() => getProjection(Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }])), base), [rows.map((r) => `${r.id}:${r.shares}`).join(), base]);
   const pool = getPool(proj.myWeight, params);
   const paid = w.history.filter((h) => h.kind === 'dividend');
-  const hi = Math.max(0.01, ...proj.rows.map((r: any) => r.high));
   const nextOf = (id: string) => proj.rows.find((x: any) => x.id === id)?.next ?? 0;
-  const [allPaid, setAllPaid] = useState(false);
+  const [allPaid, setAllPaid] = useState(false); const [tab, setTab] = useState<'paid' | 'how'>('paid');
   const payRow = (h: (typeof paid)[number]) => <li key={h.at} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto auto' }}><span>{stamp(h.at)}</span><span className="small muted">{h.rows?.length ?? 0} {h.rows?.length === 1 ? 'player' : 'players'}</span><span className="rating">+{money(h.cents)}</span></li>;
   const gainOf = (r: any) => (r.costCents ? r.value - r.costCents : 0);
   const shown = rows.filter((r) => !q.trim() || `${r.m?.name} ${r.m?.club}`.toLowerCase().includes(q.trim().toLowerCase()))
@@ -108,6 +107,17 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
   return (
     <div className="page">
+      {intro && (
+        <section className="panel intro" aria-labelledby="intro-t">
+          <div className="intro-head"><h2 id="intro-t">How the market works</h2><button type="button" className="btn press" onClick={() => { setIntro(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* blocked */ } }}>Got it</button></div>
+          <ol className="steps">
+            <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
+            <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player’s rating. The higher his OpenElo, the more each share earns.</li>
+            <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they’ll pay. The platform doesn’t buy shares back.</li>
+          </ol>
+        </section>
+      )}
+
       <section className="panel nw" aria-labelledby="nw-t">
         <div className="nw-head">
           <div>
@@ -130,8 +140,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         <p className="small muted">Play credits on a test market, with no real value.</p>
       </section>
 
-
-      <section className="section" aria-labelledby="hold-t">
+      <section className="panel" aria-labelledby="hold-t">
         <div className="intro-head"><h2 id="hold-t">Your assets</h2><a className="btn press" href={href.rankings}>Find players</a></div>
         {rows.length > 0 && (
           <div className="filters" role="group" aria-label="Find and order your players" style={{ marginBottom: 12 }}>
@@ -155,19 +164,21 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
                 <td className="num">{money(r.value)}</td>
                 <td className="num hide-phone">{r.costCents ? <Change v={(r.value - r.costCents) / 100} fmt={(v) => signedMoney(toCents(v))} /> : '–'}</td>
                 <td className="num hide-phone rating">{money(r.dividendsCents ?? 0)}</td>
-                <td className="num rating">{credits(pr?.next ?? 0)}</td>
+                <td className="num rating" title={pr ? `From ${credits(pr.low)} to ${credits(pr.high)} after one typical match` : undefined}>{credits(pr?.next ?? 0)}</td>
               </tr>); })}
               <tr className="cash"><td>Credits<span className="tiny faint" style={{ display: 'block' }}>To spend</span></td><td /><td className="hide-phone" /><td className="hide-phone" /><td className="num">{money(w.cents)}</td><td className="hide-phone" /><td className="hide-phone" /><td /></tr></tbody></table></div>
         )}
+      
+      {w.orders.length > 0 && (
+        <div style={{ marginTop: 16 }} aria-labelledby="ord-t"><h2 id="ord-t">Open orders</h2>
+          <ul className="rows">{w.orders.map((o) => <li key={o.id} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}><span>{o.side === 'buy' ? 'Buy' : 'Sell'} {fmtShares(o.shares)} of <a className="link" href={href.player(o.playerId)}>{o.name}</a> at {o.side === 'buy' ? 'most' : 'least'} {credits(o.limit)}<span className="tiny faint" style={{ display: 'block' }}>Placed {stamp(o.at)}</span></span><button type="button" className="btn press" onClick={() => { cancelOrder(o.id); toast('Order cancelled.'); }}>Cancel</button></li>)}</ul>
+        </div>)}
       </section>
 
-      {w.orders.length > 0 && (
-        <section className="section" aria-labelledby="ord-t"><h2 id="ord-t">Open orders</h2>
-          <ul className="rows">{w.orders.map((o) => <li key={o.id} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}><span>{o.side === 'buy' ? 'Buy' : 'Sell'} {fmtShares(o.shares)} of <a className="link" href={href.player(o.playerId)}>{o.name}</a> at {o.side === 'buy' ? 'most' : 'least'} {credits(o.limit)}<span className="tiny faint" style={{ display: 'block' }}>Placed {stamp(o.at)}</span></span><button type="button" className="btn press" onClick={() => { cancelOrder(o.id); toast('Order cancelled.'); }}>Cancel</button></li>)}</ul>
-        </section>)}
-
-      <section className="section payout" aria-labelledby="pay">
+      <section className="panel payout" aria-labelledby="pay">
         <h2 id="pay">Payout</h2>
+        <div className="pay-cols">
+          <div>
         <div className={`yield ${changed ? 'predicting' : ''}`}>
           <span className={`big rating ${changed ? 'frozen' : ''}`} style={{ alignItems: 'baseline', gap: 4 }}><Live value={changed ? yearlyBase : yearly} decimals={2} flash={!changed} /><span>%</span><span className="muted yr">a year</span></span>
           {changed && <span className="big pred" style={{ alignItems: 'baseline', gap: 4 }}><span aria-hidden="true" className="muted arrow">→</span><Live value={yearly} decimals={2} /><span>%</span><span className="muted yr">a year</span></span>}
@@ -176,71 +187,50 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : 'Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.') : 'Back a player and his shares start earning from the next payout.'}</p>
         {rows.length > 0 && <p style={{ marginTop: 10 }}>{changed ? 'Predicted next payout ' : 'Next payout '}{changed && <s className="muted" style={{ marginRight: 6 }}>{credits(baseProj.next)}</s>}<b className="rating"><Live value={proj.next} /></b> credits{changed ? ' (predicted)' : ''}, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
         {rows.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>You hold {pct(proj.weightShare)} of all the rating weight in the market, so you get that much of today’s {credits(pool.payoutToday)} credit payout.</p>}
-        <div className="filters" style={{ marginTop: 12 }}><a className="btn press" href="#dividends" onClick={(e) => { e.preventDefault(); e.stopPropagation(); goDividends(); }}>How it’s worked out</a></div>
-        <div className="whatif" role="group" aria-label="Change what the projection assumes">
+          </div>
+          <div>
+          <div className="whatif" role="group" aria-label="Change what the projection assumes">
           <label>Credits in the pool<input type="number" min={0} step={1000} inputMode="numeric" value={params.balance} onChange={(e) => setParam('balance', e.target.valueAsNumber)} /></label>
           <label>Paid out each day, % of the pool<input type="number" min={0} max={100} step={0.05} inputMode="decimal" value={+(params.drain * 100).toFixed(3)} onChange={(e) => setParam('drain', Math.min(100, e.target.valueAsNumber) / 100)} /></label>
           <label className="wide">Your players’ ratings move by <b>{params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}{Math.abs(params.shift)} points</b>
             <input type="range" min={-100} max={100} step={5} value={params.shift} onChange={(e) => setParam('shift', e.target.valueAsNumber)} aria-label="Rating change in points for all your players" /></label>
         </div>
         <p className="small" role="status" style={{ color: 'var(--rating)' }}>{changed ? <>This projection uses your changes, not today’s figures. <button type="button" className="link" onClick={() => setParams(base)}>Back to today’s figures</button></> : ''}</p>
-      </section>
-
-      <section className="section" id="dividends" aria-labelledby="div-t" style={{ scrollMarginTop: 80 }}>
-        <h2 id="div-t">Dividends</h2>
-        <p className="intro">One pool pays the whole market. Each day a small share of it goes out, split by every held share’s rating weight. Payouts come once a day, at midnight UTC, from the fees traders pay.</p>
-        <dl className="facts pool">
+          </div>
+        </div>
+        <dl className="facts pool" style={{ marginTop: 16 }}>
           <div><dt>Credits in the pool</dt><dd>{credits(pool.balance)}</dd></div>
           <div><dt>Of the pool paid out each day</dt><dd>{pct(pool.drain, 2)}</dd></div>
           <div><dt>Today’s payout to all holders</dt><dd>{credits(pool.payoutToday)}</dd></div>
           <div><dt>Of it is yours</dt><dd className="rating">{pct(proj.weightShare)}</dd></div>
         </dl>
-        <section className="section" aria-labelledby="proj-t">
-          <h3 id="proj-t">Your next payout, player by player</h3>
-          <p className="small muted">{changed ? 'Showing your prediction, with the changes you made above.' : 'If ratings stay as they are until the payout.'} The bar shows what one typical match (about 14 points either way) would do.</p>
-          {proj.rows.length === 0 ? <p className="empty">Nothing to pay yet. <a className="link" href={href.rankings}>Back a player</a> and his next payout shows here.</p> : (
-            <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Weight share</th><th className="hide-phone">One match either way</th><th className="num">Next payout</th></tr></thead>
-              <tbody>{proj.rows.slice().sort((a: any, b: any) => b.next - a.next).map((r: any) => (
-                <tr key={r.id}>
-                  <td><a className="link" href={href.player(r.id)}>{r.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.club}, OpenElo {int(r.rating)}</span></td>
-                  <td className="num">{int(r.shares)}</td>
-                  <td className="num hide-phone muted">{pct(r.weightShare, 4)}</td>
-                  <td className="hide-phone"><span className="range" title={`${credits(r.low)} to ${credits(r.high)}`}><i style={{ left: `${(r.low / hi) * 100}%`, right: `${100 - (r.high / hi) * 100}%` }} /><b style={{ left: `${(r.next / hi) * 100}%` }} /></span><span className="sr">{credits(r.low)} to {credits(r.high)}</span></td>
-                  <td className="num rating">{credits(r.next)}</td>
-                </tr>))}
-                <tr><td><b>Total</b></td><td /><td className="num hide-phone muted">{pct(proj.weightShare, 4)}</td><td className="hide-phone muted small">{credits(proj.low)} to {credits(proj.high)}</td><td className="num rating"><b>{credits(proj.next)}</b></td></tr>
-              </tbody></table></div>)}
-        </section>
-        <section className="section" aria-labelledby="hist-t">
-          <div className="intro-head"><h3 id="hist-t">Payouts received</h3>{paid.length > 5 && <button type="button" className="btn press" onClick={() => setAllPaid(true)}>More ({paid.length - 5} older)</button>}</div>
-          {paid.length === 0 ? <p className="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC; the projection above shows what it would be.</p> : (
-            <ul className="rows">{paid.slice(0, 5).map(payRow)}</ul>)}
-        </section>
-          <section className="section" aria-labelledby="how-t">
-            <h3 id="how-t">How your slice is worked out</h3>
+      </section>
+
+      <section className="panel" id="dividends" aria-labelledby="det-t" style={{ scrollMarginTop: 80 }}>
+        <div className="intro-head"><h2 id="det-t">Dividends</h2>
+          <Segmented label="Dividends detail" value={tab} onChange={setTab} options={[{ value: 'paid', label: 'Payouts received' }, { value: 'how', label: 'How it’s worked out' }]} /></div>
+        {tab === 'paid' ? (
+          <>
+            {paid.length === 0 ? <p className="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC; the projection above shows what it would be.</p> : (
+              <ul className="rows">{paid.slice(0, 5).map(payRow)}</ul>)}
+            {paid.length > 5 && <button type="button" className="btn press" style={{ marginTop: 12 }} onClick={() => setAllPaid(true)}>More ({paid.length - 5} older)</button>}
+          </>
+        ) : (
+          <div>
+            
             <dl className="formula">
               <div><dt>A player’s weight</dt><dd>10 to the power of his rating ÷ 400</dd></div>
               <div><dt>Your payout</dt><dd>today’s payout × your weight ÷ all the weight held</dd></div>
             </dl>
             <p className="small muted">A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn’t matter, only his rating and how much weight everyone else holds. When more fans buy, each share’s slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
-          </section>
+          </div>
+        )}
       </section>
-
-      {intro && (
-        <section className="panel intro" aria-labelledby="intro-t">
-          <div className="intro-head"><h2 id="intro-t">How the market works</h2><button type="button" className="btn press" onClick={() => { setIntro(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* blocked */ } }}>Got it</button></div>
-          <ol className="steps">
-            <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
-            <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player’s rating. The higher his OpenElo, the more each share earns.</li>
-            <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they’ll pay. The platform doesn’t buy shares back.</li>
-          </ol>
-        </section>
-      )}
 
       <Sheet open={allPaid} onClose={() => setAllPaid(false)} title="Payouts received"><ul className="rows" style={{ padding: '0 16px 24px' }}>{paid.map(payRow)}</ul></Sheet>
 
       {w.history.length > 0 && (
-        <section className="section" aria-labelledby="act-t"><h2 id="act-t">Recent activity</h2>
+        <section className="panel" aria-labelledby="act-t"><h2 id="act-t">Recent activity</h2>
           <ul className="rows">{(all ? w.history : w.history.slice(0, 6)).map((h) => <li key={h.at + h.kind} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}><span>{h.kind === 'dividend' ? `Daily payout from ${h.rows?.map((r) => r.name).join(', ')}` : `${h.kind === 'buy' ? 'Bought' : 'Sold'} ${fmtShares(h.shares ?? 0)} of ${h.name}`}<span className="tiny faint" style={{ display: 'block' }}>{stamp(h.at)}</span></span><span className={h.kind === 'dividend' ? 'rating' : h.cents > 0 ? 'up' : 'muted'}>{signedMoney(h.cents)}</span></li>)}</ul>
           {w.history.length > 6 && <button type="button" className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setAll((v) => !v)}>{all ? 'Show less' : `Show all ${w.history.length}`}</button>}
         </section>)}
