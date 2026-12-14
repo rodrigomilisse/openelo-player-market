@@ -277,3 +277,5 @@ details.q p { margin-top: 8px; }
 .cashline { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
 tr.cash td { color: var(--muted); }
 .payout .big { margin-bottom: 4px; }
+.nw-big .tick { font-size: 0.2em; margin-top: 0.8em; }
+.big.rating .tick { font-size: 0.3em; }

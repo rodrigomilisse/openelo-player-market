@@ -8,7 +8,7 @@ export function demoWallet(): Wallet {
   const history: Event[] = [], positions: Wallet['positions'] = {};
   let cents = 1_000_000, dividends = 0;
   players.forEach((p: any, i: number) => {
-    const price = Math.round((p.price || 110) * 100), start = [38, 30, 21, 12][i], pay = price * [0.84, 0.92, 0.88, 0.96][i], big = [12, 8, 20, 5][i];
+    const price = Math.round((p.base ?? p.price ?? 110) * 100), start = [38, 30, 21, 12][i], pay = price * [0.84, 0.92, 0.88, 0.96][i], big = [12, 8, 20, 5][i];
     let shares = 0, cost = 0;
     for (let k = 0; k < 6; k++) {
       const age = start - k * ((start - 2) / 5), px = Math.round(pay + (price * 0.99 - pay) * (k / 5)), n = k === 0 ? big : 1;

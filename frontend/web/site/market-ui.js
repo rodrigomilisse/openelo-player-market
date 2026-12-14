@@ -23,6 +23,7 @@ export async function marketById() {
 export async function portfolio(opts) {
   const byId = await marketById();
   const w = isDemo() ? demoWallet(byId) : wallet();
+  if (isDemo()) for (const p of byId.values()) { p.base ??= p.price; p.off = Math.max(-0.04, Math.min(0.04, (p.off || 0) + (Math.random() - 0.5) * 0.012)); p.price = Math.round(p.base * (1 + p.off) * 100) / 100; }   // demo only: prices drift so the figures can be seen rolling
   const proj = await getProjection(w.positions, opts);
   const next = new Map(proj.rows.map((r) => [r.id, r]));
   const rows = Object.entries(w.positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ id, ...x, p: byId.get(id), proj: next.get(id) })).filter((x) => x.p)
@@ -83,7 +84,7 @@ export function demoWallet(byId) {
   const history = [], positions = {};
   let credits = 10000, dividends = 0;
   ids.forEach((id, i) => {
-    const p = byId.get(id), price = p.price || 110, start = [38, 30, 21, 12][i], pay = price * [0.84, 0.92, 0.88, 0.96][i], big = [12, 8, 20, 5][i];
+    const p = byId.get(id), price = p.base ?? p.price ?? 110, start = [38, 30, 21, 12][i], pay = price * [0.84, 0.92, 0.88, 0.96][i], big = [12, 8, 20, 5][i];
     let shares = 0, cost = 0;
     for (let k = 0; k < 6; k++) {
       const age = start - k * ((start - 2) / 5), px = pay + (price * 0.99 - pay) * (k / 5), n = k === 0 ? big : 1;
@@ -99,4 +100,28 @@ export function demoWallet(byId) {
   }
   ids.forEach((id) => { positions[id].dividends = dividends / ids.length; });
   return { credits, positions, watch: [], history: history.sort((a, b) => b.at - a.at), dividends, orders: [] };
+}
+
+/* A figure that rolls digit by digit when it changes, with a brief blue (up) or orange (down) tint and arrow: the same as the app's player page.
+   Needs the number-flow element from the CDN; without it the figure is plain text. */
+let flowReady = false;
+try { await import('https://cdn.jsdelivr.net/npm/number-flow@0.6.2/+esm'); flowReady = !!customElements.get('number-flow'); } catch { /* plain text */ }
+export function roll(el, value, { decimals = 2, signed = false, flash = true } = {}) {
+  if (!el) return;
+  if (!flowReady) { el.textContent = (signed && value > 0 ? '+' : '') + value.toLocaleString('en-GB', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); return; }
+  let nf = el.querySelector('number-flow'), tick = el.querySelector('.tick');
+  const first = !nf;
+  if (first) {
+    el.classList.add('live'); el.textContent = '';
+    nf = document.createElement('number-flow'); nf.locales = 'en-GB';
+    tick = document.createElement('span'); tick.className = 'tick'; tick.setAttribute('aria-hidden', 'true');
+    el.append(nf, tick);
+  }
+  nf.format = { minimumFractionDigits: decimals, maximumFractionDigits: decimals, ...(signed ? { signDisplay: 'exceptZero' } : {}) };
+  const prev = el._v; el._v = value; nf.update(value);
+  if (first || !flash || value === prev) return;
+  const up = value > prev;
+  el.classList.remove('fl-up', 'fl-down'); el.classList.add(up ? 'fl-up' : 'fl-down');
+  tick.textContent = up ? '↑' : '↓'; tick.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('fl-up', 'fl-down'); tick.classList.remove('show'); }, 2200);
 }

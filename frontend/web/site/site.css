@@ -327,3 +327,15 @@ body.quiet .header-cta { display: none }
 .button, select, .field, .seg { border-radius: 10px }
 .seg button { border-radius: 7px }
 .button { padding: 7px 16px }
+
+/* Figures that roll when they change (market-ui.js roll) */
+.live { display: inline-flex; align-items: baseline; border-radius: 8px; padding: 0 6px; margin: 0 -6px; transition: background-color 900ms ease-out }
+.live.fl-up { background-color: rgba(90, 169, 255, 0.18); transition-duration: 120ms }
+.live.fl-down { background-color: rgba(255, 154, 77, 0.18); transition-duration: 120ms }
+.live .tick { font-size: 0.5em; margin-left: 4px; align-self: flex-start; margin-top: 0.3em; opacity: 0; transition: opacity 400ms ease-out }
+.live .tick.show { opacity: 1 }
+.live.fl-up .tick { color: var(--up) } .live.fl-down .tick { color: var(--down) }
+number-flow { font-variant-numeric: tabular-nums }
+.nw-big .live { padding: 0 10px; margin: 0 -10px }
+.nw-big .live .tick { font-size: 0.22em; margin-top: 0.9em }
+.payout .big .live .tick { font-size: 0.3em }

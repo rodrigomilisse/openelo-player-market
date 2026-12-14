@@ -3,7 +3,7 @@ import { demoWallet, isDemo } from '../lib/demo';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, useToast } from '../components/ui';
-import { getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
+import { getMarket, getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
 import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
 import { href, navigate } from '../lib/router';
 import { cancelOrder, checkOrders, useWallet, type Wallet } from '../lib/store';
@@ -46,6 +46,14 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const [params, setParams] = useState<Required<PayoutParams>>(base);
   const changed = params.balance !== base.balance || params.drain !== base.drain || params.shift !== 0;
   const [q, setQ] = useState(''); const [sort, setSort] = useState<'payout' | 'value' | 'gain' | 'shares' | 'name'>('payout');
+  const [, bump] = useState(0);
+  // demo only: prices drift so the figures can be seen rolling; otherwise the account is read again every 20 s
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (isDemo()) { for (const p of (getMarket()?.players ?? []).slice(0, 4)) { p.base ??= p.price; p.off = Math.max(-0.04, Math.min(0.04, (p.off ?? 0) + (Math.random() - 0.5) * 0.012)); p.price = Math.round(p.base * (1 + p.off) * 100) / 100; } bump((n) => n + 1); } else checkOrders();
+    }, isDemo() ? 3000 : 20000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => { checkOrders().then((f) => { if (f.length) toast(`${f.length === 1 ? 'An order' : `${f.length} orders`} filled while you were away.`); }); }, [toast]);
   useEffect(() => { if (focus === 'dividends') setTimeout(goDividends, 50); }, [focus]);
   const rows = Object.entries(w.positions).filter(([, p]) => p.shares > 0).map(([id, p]) => { const m = marketOf(id); return { id, ...p, m, value: p.shares * toCents(m?.price ?? 0) }; }).sort((a, b) => b.value - a.value);
@@ -75,10 +83,10 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
             <p className="small muted nw-delta"><Change v={(shownWorth - nw[0].v) / 100} fmt={(v) => signedMoney(toCents(v))} /> since {nw.length > 1 ? day(dates[0]) : 'the start'}{at !== null ? `, on ${day(dates[at])}` : ''}</p>
           </div>
           <dl className="facts nw-facts">
-            <div><dt>Credits</dt><dd>{money(w.cents)}</dd></div>
-            <div><dt>Shares worth</dt><dd>{money(value)}</dd></div>
-            <div><dt>Price gain on shares</dt><dd><Change v={(value - cost) / 100} fmt={(v) => signedMoney(toCents(v))} /></dd></div>
-            <div><dt>Dividends received</dt><dd className="rating">{money(w.dividendsCents)}</dd></div>
+            <div><dt>Credits</dt><dd><Live value={w.cents / 100} /></dd></div>
+            <div><dt>Shares worth</dt><dd><Live value={value / 100} /></dd></div>
+            <div><dt>Price gain on shares</dt><dd><Live value={(value - cost) / 100} /></dd></div>
+            <div><dt>Dividends received</dt><dd className="rating"><Live value={w.dividendsCents / 100} /></dd></div>
           </dl>
         </div>
         {nw.length > 1
@@ -127,7 +135,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         <h2 id="pay">Payout</h2>
         <span className="big rating" style={{ alignItems: 'baseline', gap: 4 }}><Live value={yearly} decimals={2} /><span>%</span><span className="muted" style={{ marginLeft: 10, fontSize: 18, fontWeight: 500, letterSpacing: 0 }}>a year</span></span>
         <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? 'Next payout times 365, over what your shares are worth. A projection, not a promise: it holds only while ratings, prices and the pool stay as they are.' : 'Back a player and his shares start earning from the next payout.'}</p>
-        {rows.length > 0 && <p style={{ marginTop: 10 }}>Next payout <b className="rating">{credits(proj.next)}</b> credits, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
+        {rows.length > 0 && <p style={{ marginTop: 10 }}>Next payout <b className="rating"><Live value={proj.next} /></b> credits, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
         {rows.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>You hold {pct(proj.weightShare)} of all the rating weight in the market, so you get that much of today’s {credits(pool.payoutToday)} credit payout.</p>}
         <div className="filters" style={{ marginTop: 12 }}><a className="btn press" href="#dividends" onClick={(e) => { e.preventDefault(); e.stopPropagation(); goDividends(); }}>How it’s worked out</a></div>
         <div className="whatif" role="group" aria-label="Change what the projection assumes">

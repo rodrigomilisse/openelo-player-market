@@ -83,10 +83,10 @@
       <div class="nw-head">
         <div>
           <h1 id="pf-title">Net worth</h1>
-          <div class="nw-big" data-field="nw" aria-live="polite"></div>
+          <div class="nw-big" aria-live="polite"><span data-field="nw"></span><small>credits</small></div>
           <p class="nw-delta" data-field="nw-delta"></p>
         </div>
-        <dl class="nw-facts" data-field="kpis"></dl>
+        <dl class="nw-facts"><div><dt>Credits</dt><dd data-field="k-credits"></dd></div><div><dt>Shares worth</dt><dd data-field="k-value"></dd></div><div><dt>Price gain on shares</dt><dd data-field="k-gain"></dd></div><div><dt>Dividends received</dt><dd class="gold" data-field="k-div"></dd></div></dl>
       </div>
       <div class="nw-chart" data-field="nw-chart"></div>
       <p class="preview-note" data-note="play"><strong>Play money.</strong> Credits and shares on a test market; they have no real value.</p>
@@ -108,7 +108,7 @@
     <section class="glass-panel payout" aria-labelledby="next-title">
       <div>
         <h2 id="next-title">Payout</h2>
-        <div class="big" data-field="yield"></div>
+        <div class="big"><span data-field="yield-n"></span><small>% a year</small></div>
         <p data-field="yield-note"></p>
         <p>Next payout <strong data-field="next"></strong> credits, in <span class="clock" data-field="clock"></span></p>
         <p data-field="next-note"></p>
@@ -143,7 +143,7 @@
 <script type="module">
   import { shell, field, escape, number, crest } from './site.js';
   import { getPool, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
-  import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo } from './market-ui.js';
+  import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo, roll } from './market-ui.js';
   shell();
   const pool = await getPool();
   const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
@@ -185,7 +185,7 @@
     const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     const showAt = (i) => {
       const pt = series[i], last = i === series.length - 1, base = series[0].v, d = pt.v - base;
-      nwBig.innerHTML = `${cr(pt.v)}<small>credits</small>`;
+      roll(nwBig, pt.v);
       nwDelta.innerHTML = `<span class="${tone(d)}">${signedCr(d)}</span> since ${series.length > 1 ? day(series[0].at) : 'the start'}${last ? '' : `, on ${day(pt.at)}`}`;
     };
     showAt(series.length - 1);
@@ -203,15 +203,14 @@
       svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick);
       svg.addEventListener('pointerleave', () => showAt(series.length - 1));
     }
-    field('kpis').innerHTML = [[cr(w.credits), 'Credits'], [cr(value), 'Shares worth'], [`<span class="${tone(gain)}">${signedCr(gain)}</span>`, 'Price gain on shares'], [`<span class="gold">${cr(w.dividends)}</span>`, 'Dividends received']]
-      .map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('');
+    roll(field('k-credits'), w.credits); roll(field('k-value'), value); roll(field('k-gain'), gain, { signed: true }); roll(field('k-div'), w.dividends);
     // payout: the annual yield on the shares you hold (credits are not invested, so they are left out)
     const yearly = value > 0 ? (proj.next * 365 / value) * 100 : 0;
-    field('yield').innerHTML = all.length ? `${yearly.toFixed(1)}%<small>a year</small>` : `–<small>a year</small>`;
+    roll(field('yield-n'), yearly, { decimals: 2 });
     field('yield-note').textContent = all.length
       ? `Next payout times 365, over what your shares are worth. A projection, not a promise: it holds only while ratings, prices and the pool stay as they are.`
       : 'Back a player and his shares start earning from the next payout.';
-    field('next').textContent = cr(all.length ? proj.next : 0);
+    roll(field('next'), all.length ? proj.next : 0);
     field('next-note').textContent = all.length ? `One typical match each could make it anywhere from ${cr(proj.low)} to ${cr(proj.high)}.` : '';
     field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of ${changed ? 'the' : 'today\'s'} ${cr(live.payoutToday)} credit payout.` : '';
     const cashRow = `<tr class="cash"><td>Credits<small>To spend</small></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num money">${cr(w.credits)}</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>`;
@@ -225,6 +224,7 @@
       : all.length ? '<p class="empty">Nobody you hold matches that search.</p>' : `<div class="table-wrap"><table><tbody>${cashRow}</tbody></table></div><p class="empty">You don't hold any players yet. <a href="rankings.html">Browse players</a> and back your first one.</p>`;
   };
   await draw();
+  setInterval(draw, isDemo() ? 3000 : 20000);   // the account and prices are read again; changed figures roll
   field('whatif').addEventListener('input', draw);
   field('reset-params').addEventListener('click', () => { param('balance').value = defaults.balance; param('drain').value = +(defaults.drain * 100).toFixed(3); param('shift').value = 0; draw(); });
   field('pos-filter').addEventListener('input', draw);
