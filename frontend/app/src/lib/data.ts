@@ -25,7 +25,7 @@ export const search = (q: string, n = 8) => api.search(q, n);
 export const getQuote = (id: string, side: 'buy' | 'sell', amount: number) => api.getQuote(id, side, amount);
 export type PayoutParams = mock.PayoutParams;
 export const getPool = (extra = 0, o?: PayoutParams) => mock.pool(extra, o);
-export const getProjection = (positions: Record<string, { shares: number }>, o?: PayoutParams) => mock.projection(positions, o);
+export const getProjection = (positions: Record<string, { shares: number; shift?: number; ghost?: { name: string; rating: number } }>, o?: PayoutParams) => mock.projection(positions, o);
 export const FEES = api.FEES;
 let marketById: Map<string, any> | null = null;
 export const marketOf = (id: string) => { if (!marketById) marketById = new Map((market?.players ?? []).map((p: any) => [p.id, p])); return marketById.get(id); };

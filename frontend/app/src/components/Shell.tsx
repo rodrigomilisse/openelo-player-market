@@ -14,6 +14,7 @@ const Icon = {
   week: <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />,
   rank: <path d="M3 3v18h18M7 16v-5M12 16V8M17 16v-8" />,
   wallet: <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M18 12h3v4h-3a2 2 0 0 1 0-4z" />,
+  lab: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
@@ -24,7 +25,8 @@ export const Svg = ({ d }: { d: ReactNode }) => <svg viewBox="0 0 24 24" fill="n
 const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
   [href.week, 'This week', 'week', ['week']],
   [href.rankings, 'Rankings', 'rank', ['rankings', 'watching', 'leagues']],
-  [href.portfolio, 'Portfolio', 'wallet', ['portfolio', 'lab', 'dividends']],
+  [href.portfolio, 'Portfolio', 'wallet', ['portfolio']],
+  [href.lab, 'Lab', 'lab', ['lab', 'dividends']],
 ];
 const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.account, 'Account'], [href.about, 'How it works and about']];
 

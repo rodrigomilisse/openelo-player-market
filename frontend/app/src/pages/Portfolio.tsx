@@ -101,7 +101,7 @@ export function Portfolio() {
   const shownWorth = at !== null && nw[at] ? nw[at].v : nw[nw.length - 1].v;
   return (
     <div className="page">
-      <div className="intro-head"><h1 className="sr">Portfolio</h1><span /><Segmented label="Portfolio sections" value="portfolio" onChange={(v) => navigate(v === 'lab' ? href.lab : href.portfolio)} options={[{ value: 'portfolio', label: 'Portfolio' }, { value: 'lab', label: 'Lab' }]} /></div>
+      <h1 className="sr">Portfolio</h1>
       {intro && (
         <section className="panel intro" aria-labelledby="intro-t">
           <div className="intro-head"><h2 id="intro-t">How the market works</h2><button type="button" className="btn press" onClick={() => { setIntro(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* blocked */ } }}>Got it</button></div>

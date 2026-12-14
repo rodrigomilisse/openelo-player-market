@@ -3,9 +3,10 @@ import { Back } from '../components/Back';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Badge, Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
-import { getBook, getClubs, getPlayer, getPool, getQuote, marketIsReal, marketOf, refreshData } from '../lib/data';
+import { getBook, getPlayer, getPool, getQuote, marketIsReal, marketOf, refreshData } from '../lib/data';
 import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money } from '../lib/format';
 import { useMedia } from '../lib/prefs';
+import { PlayerLab } from './PlayerLab';
 import { href } from '../lib/router';
 import { checkOrders, placeOrder, recordTrade, toggleWatch, useWallet } from '../lib/store';
 
@@ -42,33 +43,6 @@ function Waterfall({ parts, rating }: { parts: any[]; rating: number }) {
       <div className="scale" aria-hidden="true"><span /><span><span>{int(lo)}</span><span>{int((lo + hi) / 2)}</span><span>{int(hi)}</span></span><span /></div>
       <p className="tiny faint">Select a part to see where it comes from. Anyone can check every number from public results.</p>
     </div>
-  );
-}
-
-function IfHeMoved({ p }: { p: any }) {
-  const clubs = useMemo(() => getClubs().filter((c: any) => c.id !== p.club.id), [p.club.id]);
-  const rumoured = clubs.filter((c: any) => p.rumours?.includes(c.id));
-  const [clubId, setClub] = useState((rumoured[0] ?? clubs[0]).id);
-  const [role, setRole] = useState<'same' | 'rotation' | 'bench'>('same');
-  const parts = Object.fromEntries(p.parts.map((x: any) => [x.key, x.value]));
-  const sel = { same: parts.selection, rotation: Math.min(parts.selection, -110), bench: Math.min(parts.selection, -230) }[role];
-  const club = clubs.find((c: any) => c.id === clubId)!;
-  const rest = parts.goals + parts.national + parts.absence, projected = club.rating + sel + rest, change = projected - p.rating;
-  const byLeague: Record<string, any[]> = {}; clubs.forEach((c: any) => (byLeague[c.league.name] ||= []).push(c));
-  return (
-    <section className="section" aria-labelledby="move-t">
-      <h3 id="move-t">If he moved</h3>
-      <p className="small muted">His club’s part would change to the new club’s rating. Choose how often he’d play there. This is a projection, not a forecast.</p>
-      <div className="filters">
-        <label className="sr" htmlFor="move-club">Club</label>
-        <select id="move-club" value={clubId} onChange={(e) => setClub(e.target.value)}>
-          {rumoured.length > 0 && <optgroup label="Linked with him">{rumoured.map((c: any) => <option key={c.id} value={c.id}>{c.name} ({int(c.rating)})</option>)}</optgroup>}
-          {Object.entries(byLeague).map(([l, list]) => <optgroup key={l} label={l}>{list.map((c) => <option key={c.id} value={c.id}>{c.name} ({int(c.rating)})</option>)}</optgroup>)}
-        </select>
-        <Segmented label="How often he would play" value={role} onChange={setRole} options={[{ value: 'same', label: 'As now' }, { value: 'rotation', label: 'Rotation' }, { value: 'bench', label: 'Bench' }]} />
-      </div>
-      <p className="small">{int(club.rating)} {club.name} {signedPart(sel)} playing time {signedPart(rest)} the rest = <b className="rating">{int(projected)}</b>, <Change v={change} fmt={signedInt} /> from today, {club.rating > p.club.rating ? 'a step up' : 'a step down'} from {p.club.name}.</p>
-    </section>
   );
 }
 
@@ -189,7 +163,6 @@ export function Player({ id }: { id: string }) {
               </li>))}</ul>
             <button type="button" className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setAll((v) => !v)}>{allMatches ? 'Show fewer' : `Show all ${matches.length} matches`}</button>
           </section>
-          <IfHeMoved p={p} />
           <section className="section" aria-labelledby="n-t">
             <h3 id="n-t">Around him in the world rankings</h3>
             <ul className="rows">{p.neighbours.map((n: any) => <li key={n.id}><a className="row" href={href.player(n.id)} aria-current={n.id === id ? 'page' : undefined} style={{ gridTemplateColumns: '40px minmax(0,1fr) auto', fontWeight: n.id === id ? 600 : 400 }}><span className="faint small">{n.rank}</span><span>{n.name}<span className="tiny faint" style={{ display: 'block' }}>{n.club}</span></span><span className="rating">{int(n.rating)}</span></a></li>)}</ul>
@@ -222,6 +195,8 @@ export function Player({ id }: { id: string }) {
         </section>
       </div>
       {!desk && <div className="phonebar"><span className="t"><b><Live value={price} /></b>credits a share{pos?.shares ? `, you hold ${int(pos.shares)}` : ''}</span><button type="button" className="btn primary press" onClick={() => { setSide('share'); setSheet(true); }}>Trade</button></div>}
+      <PlayerLab p={p} />
+
       <Sheet open={sheet} onClose={() => setSheet(false)} title={`Trade ${p.name}`}><Ticket p={p} book={book} price={price} onDone={() => { setSheet(false); setSide('share'); setTimeout(() => document.getElementById('pos-t')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350); }} /></Sheet>
     </div>
   );

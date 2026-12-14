@@ -413,16 +413,27 @@ export function pool(extraWeight = 0, o = {}) {
 
 /* If ratings stay as they are: each position's next payout. The range is what one typical match
    (about ±14 rating points) would do to it. */
+/* What the player-lab inputs are worth in rating points (candidate formula, research/BRIEF-player-rating.md): 119 per goal and 59 per
+   assist per 90, and 100 for playing every minute of his nation's matches at full strength. A change in his per-90 output counts in full here;
+   the real formula shrinks it towards the average for a player with few minutes. */
+export const GOAL_PTS = 119, ASSIST_PTS = 59, NT_PTS = 100;
+export const statShift = (s) => Math.round(GOAL_PTS * (s.g || 0) + ASSIST_PTS * (s.a || 0) + NT_PTS * (s.nt || 0) / 100);   // nt: points of his nation's matches played, -100 to 100
+export const SELECTION = { same: null, regular: 100, rotation: -110, bench: -230 };
+/* A player who doesn't exist, to try a holding that isn't on the market: club part + playing time + goals and assists + national team. */
+export const ghostRating = (g) => Math.round(g.club + g.selection + GOAL_PTS * g.g + ASSIST_PTS * g.a + NT_PTS * g.nt / 100);
+
 export function projection(positions, o = {}) {
   const w = getMarketWorld();
   const shift = o.shift || 0;   // every rating of the reader's players moves by this many points
-  const rows = Object.entries(positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ p: w.players.find((q) => q.id === id), ...x })).filter((x) => x.p);
-  const mine = rows.reduce((s, x) => s + x.shares * weightOf(x.p.rating + shift), 0);
+  // a position may carry its own rating move (`shift`) and may be a ghost: { ghost: { name, rating } }, a player who doesn't exist
+  const rows = Object.entries(positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ p: x.ghost ? { id, name: x.ghost.name, club: { name: 'Ghost' }, position: '', rating: x.ghost.rating } : w.players.find((q) => q.id === id), ...x })).filter((x) => x.p);
+  const sh = (x) => shift + (x.shift || 0);
+  const mine = rows.reduce((s, x) => s + x.shares * weightOf(x.p.rating + sh(x)), 0);
   const total = totalHeld(mine);
   const per = (rating) => dailyPayout(o) * weightOf(rating) / total;
-  const out = rows.map((x) => ({ id: x.p.id, name: x.p.name, club: x.p.club.name, position: x.p.position, rating: x.p.rating + shift, shares: x.shares,
-    next: round2(x.shares * per(x.p.rating + shift)), low: round2(x.shares * per(x.p.rating + shift - 14)), high: round2(x.shares * per(x.p.rating + shift + 14)),
-    weightShare: x.shares * weightOf(x.p.rating + shift) / total }));
+  const out = rows.map((x) => ({ id: x.p.id, ghost: !!x.ghost, name: x.p.name, club: x.p.club.name, position: x.p.position, rating: x.p.rating + sh(x), shares: x.shares,
+    next: round2(x.shares * per(x.p.rating + sh(x))), low: round2(x.shares * per(x.p.rating + sh(x) - 14)), high: round2(x.shares * per(x.p.rating + sh(x) + 14)),
+    weightShare: x.shares * weightOf(x.p.rating + sh(x)) / total }));
   return { rows: out, next: round2(out.reduce((s, r) => s + r.next, 0)), low: round2(out.reduce((s, r) => s + r.low, 0)), high: round2(out.reduce((s, r) => s + r.high, 0)),
     weightShare: mine / total, myWeight: mine };
 }

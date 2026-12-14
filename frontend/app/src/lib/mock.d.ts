@@ -12,5 +12,9 @@ export function book(id: string): any;
 export function quote(id: string, side: 'buy' | 'sell', amount: number): any;
 export interface PayoutParams { balance?: number; drain?: number; shift?: number }
 export function pool(extraWeight?: number, o?: PayoutParams): any;
-export function projection(positions: Record<string, { shares: number }>, o?: PayoutParams): any;
+export function projection(positions: Record<string, { shares: number; shift?: number; ghost?: { name: string; rating: number } }>, o?: PayoutParams): any;
+export const GOAL_PTS: number, ASSIST_PTS: number, NT_PTS: number;
+export const SELECTION: Record<string, number | null>;
+export function statShift(s: { g: number; a: number; nt: number }): number;
+export function ghostRating(g: { club: number; selection: number; g: number; a: number; nt: number }): number;
 export const FEES: { taker: number; mint: number };
