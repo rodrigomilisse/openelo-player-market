@@ -63,6 +63,7 @@
   .nw-ranges button { background: none; border: 1px solid transparent; border-radius: 999px; color: var(--muted); font: inherit; font-weight: 600; padding: 5px 12px; cursor: pointer }
   .nw-ranges button[aria-pressed=true] { color: var(--ink); border-color: var(--line); background: rgba(var(--well), 0.5) }
   .nw-chart { margin-top: 10px; touch-action: pan-y }
+  .nw-chart { overflow: hidden }
   .nw-chart svg { display: block; width: 100%; height: 200px; overflow: visible; cursor: crosshair }
   .nw-chart .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 4px }
   .nw-line { fill: none; stroke: var(--elo); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round }
@@ -147,7 +148,7 @@
 <script type="module">
   import { shell, field, escape, number, crest } from './site.js';
   import { getPool, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
-  import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo, roll } from './market-ui.js';
+  import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo, roll, zoomScene } from './market-ui.js';
   shell();
   const pool = await getPool();
   const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
@@ -164,7 +165,7 @@
   intro.hidden = seen;
   field('intro-close').addEventListener('click', () => { intro.hidden = true; try { localStorage.setItem('openelo-market-intro', '1'); } catch { /* */ } });
   countdown(field('clock'), pool.nextPayoutAt);
-  let range = 'max';
+  let range = 'max', stretch = null, lastSpan = null;
   const DAY = 86400000, SPAN = { '1d': 1, '1w': 7, '1m': 30, '3m': 90, '1y': 365 };
   // the part of the line inside the range, starting at the value held when the range begins
   const windowed = (all, key) => {
@@ -176,7 +177,8 @@
   };
   document.querySelector('.nw-ranges').addEventListener('click', (e) => {
     const b = e.target.closest('[data-range]'); if (!b) return;
-    range = b.dataset.range;
+    const before = range; range = b.dataset.range; stretch = { from: before, to: range };
+    zoomScene({ '1d': 0.24, '1w': 0.19, '1m': 0.14, '3m': 0.09, ytd: 0.06, '1y': 0.03, max: 0 }[range]);
     document.querySelectorAll('.nw-ranges button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     draw();
   });
@@ -219,6 +221,14 @@
       ? `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Net worth over time, from ${cr(series[0].v)} to ${cr(total)} credits"><line class="nw-base" x1="0" x2="${W}" y1="${Y(series[0].v).toFixed(1)}" y2="${Y(series[0].v).toFixed(1)}"/><path class="nw-area" d="${line}L${W} ${H}L0 ${H}Z"/><path class="nw-line" d="${line}"/></svg><div class="ends"><span>${day(t0)}</span><span>Today</span></div>`
       : '<p class="empty">The line starts with your first trade.</p>';
     const svg = field('nw-chart').querySelector('svg');
+    const span = t1 - t0;
+    if (svg && stretch && lastSpan && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // a shorter range stretches the line out from the right, a longer one shrinks it in
+      const f = Math.max(0.25, Math.min(3, span / lastSpan));
+      svg.style.transformOrigin = '100% 100%';
+      svg.animate([{ transform: `scaleX(${f}) scaleY(${f > 1 ? 1.12 : 0.88})`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    stretch = null; lastSpan = span;
     if (svg) {
       const pick = (e) => { const r = svg.getBoundingClientRect(), t = t0 + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (t1 - t0); let k = 0; series.forEach((p, i) => { if (Math.abs(p.at - t) < Math.abs(series[k].at - t)) k = i; }); showAt(k); };
       svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick);

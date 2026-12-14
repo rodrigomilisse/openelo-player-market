@@ -159,6 +159,7 @@ function createWorld({ count } = {}) {
   let station = [0, 0, 0], shiftRight = 0.2, keys = [];
   let target = 0, progress = 0, lastShift = null;
   let arrival = null, boostStart = -1e9, pageDim = 1;
+  let zoomTarget = 0, zoomEased = 0;   // a page can lean the camera in a little (portfolio time ranges)
   const applyDim = () => { uniforms.uDim.value = pageDim * (small() ? PHONE.dim : 1); };
   const currentLook = new THREE.Vector3();
 
@@ -237,6 +238,8 @@ function createWorld({ count } = {}) {
       if (t >= 1) { arrival = null; camera.fov = 50; }
     }
     if (small()) pos = look.clone().add(tmp.copy(pos).sub(look).multiplyScalar(phoneDolly(camera.aspect)));
+    zoomEased += (zoomTarget - zoomEased) * (reducedMotion ? 1 : Math.min(1, dt * 2.5));
+    if (zoomEased > 0.0005) pos = look.clone().add(tmp.copy(pos).sub(look).multiplyScalar(1 - zoomEased));
     const sh = small() ? 0 : p.shift;   // the scene sits right of hero text, centred on stages
     if (lastShift === null || Math.abs(sh - lastShift) > 0.0005) {
       const w = window.innerWidth, h = window.innerHeight;
@@ -321,6 +324,7 @@ function createWorld({ count } = {}) {
   resize();
 
   const api = {
+    zoom(z) { zoomTarget = Math.max(0, Math.min(0.4, z)); },
     started: false,
     // point the running scene at a page: its spot, shapes, colours, camera path
     apply({ formations, keyframes, palette = ['#FFD66B', '#FFD66B', '#7FA7D8'], alt = '#A9BBD0', spark = '#FFFFFF', shiftRight: sr = 0.2, dim = 1 }, transition) {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { demoWallet, isDemo } from '../lib/demo';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
@@ -85,6 +85,14 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const dates = nw.map((x) => x.d);
   const [at, setAt] = useState<number | null>(null);
   useEffect(() => setAt(null), [range]);
+  // a shorter range stretches the line out from the right, a longer one shrinks it in
+  const chartBox = useRef<HTMLDivElement>(null); const prevLen = useRef(nw.length);
+  useEffect(() => {
+    const el = chartBox.current, before = prevLen.current; prevLen.current = nw.length;
+    if (!el || before === nw.length || before < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const f = Math.max(0.25, Math.min(3, nw.length / before));
+    el.animate([{ transform: `scaleX(${f}) scaleY(${f > 1 ? 1.12 : 0.88})`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }, [range, nw.length]);
   const shownWorth = at !== null && nw[at] ? nw[at].v : nw[nw.length - 1].v;
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
   return (
@@ -106,7 +114,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         </div>
         <Segmented label="Time range" value={range} onChange={setRange} options={RANGES.map((r) => ({ ...r }))} />
         {nw.length > 1
-          ? <Chart dates={dates} height={190} fmt={(v) => credits(v)} active={at} onActive={setAt} area series={[{ name: 'Net worth', values: nw.map((x) => x.v / 100), color: 'var(--rating)' }]} label={`Net worth over time, from ${credits(nw[0].v / 100)} to ${credits(nw[nw.length - 1].v / 100)} credits.`} />
+          ? <div ref={chartBox} style={{ transformOrigin: '100% 100%', overflow: 'hidden' }}><Chart dates={dates} height={190} fmt={(v) => credits(v)} active={at} onActive={setAt} area series={[{ name: 'Net worth', values: nw.map((x) => x.v / 100), color: 'var(--rating)' }]} label={`Net worth over time, from ${credits(nw[0].v / 100)} to ${credits(nw[nw.length - 1].v / 100)} credits.`} /></div>
           : <p className="empty">The line starts with your first trade.</p>}
         <p className="small muted">Play credits on a test market, with no real value.</p>
       </section>
