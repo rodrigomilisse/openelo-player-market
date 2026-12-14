@@ -53,3 +53,25 @@ export function countdown(el, at) {
   tick();
   return setInterval(tick, 1000);
 }
+
+/* Net worth over time, rebuilt from the account's history: credits after each event plus the shares held, each at the last price traded.
+   It ends at today's real total. [{ at, v }], oldest first. */
+export function netWorthSeries(w, sharesWorth) {
+  const ev = (w.history || []).filter((e) => e.kind === 'buy' || e.kind === 'sell' || e.kind === 'dividend').slice().sort((a, b) => a.at - b.at);
+  const now = { at: Date.now(), v: w.credits + sharesWorth };
+  if (!ev.length) return [{ at: now.at - 1, v: now.v }, now].slice(1);
+  let cash = w.credits - ev.reduce((s, e) => s + e.credits, 0);
+  const held = new Map(), last = new Map();
+  const pts = [{ at: ev[0].at - 1, v: cash }];
+  for (const e of ev) {
+    cash += e.credits;
+    if (e.kind !== 'dividend' && e.shares) {
+      held.set(e.id, (held.get(e.id) || 0) + (e.kind === 'buy' ? e.shares : -e.shares));
+      last.set(e.id, Math.abs(e.credits) / e.shares);
+    }
+    let v = cash; for (const [id, n] of held) v += n * (last.get(id) || 0);
+    pts.push({ at: e.at, v });
+  }
+  pts.push(now);
+  return pts;
+}

@@ -1,15 +1,35 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, useToast } from '../components/ui';
 import { getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
-import { credits, int, money, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
+import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
 import { href, navigate } from '../lib/router';
-import { cancelOrder, checkOrders, useWallet } from '../lib/store';
+import { cancelOrder, checkOrders, useWallet, type Wallet } from '../lib/store';
 
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const s = Math.max(0, Math.round((at - now) / 1000));
   return <span>{Math.floor(s / 3600)}h {String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m {String(s % 60).padStart(2, '0')}s</span>;
+}
+
+/* Net worth by day, rebuilt from the account's history: credits after each event plus the shares held, each at the last price traded; ends at today's real total (cents). */
+function netWorth(w: Wallet, sharesWorth: number): { d: string; v: number }[] {
+  const ev = w.history.filter((e) => e.kind === 'buy' || e.kind === 'sell' || e.kind === 'dividend').slice().sort((a, b) => a.at - b.at);
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const today = { d: iso(Date.now()), v: w.cents + sharesWorth };
+  if (!ev.length) return [today];
+  let cash = w.cents - ev.reduce((s, e) => s + e.cents, 0);
+  const held = new Map<string, number>(), last = new Map<string, number>(), byDay = new Map<string, number>();
+  byDay.set(iso(ev[0].at - 86_400_000), cash);
+  for (const e of ev) {
+    cash += e.cents;
+    if (e.kind !== 'dividend' && e.id && e.shares) { held.set(e.id, (held.get(e.id) ?? 0) + (e.kind === 'buy' ? e.shares : -e.shares)); last.set(e.id, Math.abs(e.cents) / e.shares); }
+    let v = cash; for (const [id, n] of held) v += n * (last.get(id) ?? 0);
+    byDay.set(iso(e.at), Math.round(v));
+  }
+  byDay.set(today.d, today.v);
+  return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, v]) => ({ d, v }));
 }
 
 const INTRO_KEY = 'openelo-market-intro';
@@ -37,10 +57,33 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const gainOf = (r: any) => (r.costCents ? r.value - r.costCents : 0);
   const shown = rows.filter((r) => !q.trim() || `${r.m?.name} ${r.m?.club}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === 'name' ? String(a.m?.name).localeCompare(String(b.m?.name)) : sort === 'payout' ? nextOf(b.id) - nextOf(a.id) : sort === 'value' ? b.value - a.value : sort === 'gain' ? gainOf(b) - gainOf(a) : b.shares - a.shares);
+  const yearly = value > 0 ? (proj.next * 365 * 100) / value : 0;   // % a year on the shares, credits left out
+  const nw = useMemo(() => netWorth(w, value), [w, value]);
+  const dates = nw.map((x) => x.d);
+  const [at, setAt] = useState<number | null>(null);
+  const shownWorth = at !== null && nw[at] ? nw[at].v : nw[nw.length - 1].v;
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
   return (
     <div className="page">
-      <div className="head"><div><h1>Your portfolio</h1><p className="sub">Play credits on a test market, with no real value.</p></div></div>
+      <section className="panel nw" aria-labelledby="nw-t">
+        <div className="nw-head">
+          <div>
+            <h1 className="lab" id="nw-t">Net worth</h1>
+            <span className="big nw-big" aria-live="polite"><Live value={shownWorth / 100} /></span>
+            <p className="small muted nw-delta"><Change v={(shownWorth - nw[0].v) / 100} fmt={(v) => signedMoney(toCents(v))} /> since {nw.length > 1 ? day(dates[0]) : 'the start'}{at !== null ? `, on ${day(dates[at])}` : ''}</p>
+          </div>
+          <dl className="facts nw-facts">
+            <div><dt>Credits</dt><dd>{money(w.cents)}</dd></div>
+            <div><dt>Shares worth</dt><dd>{money(value)}</dd></div>
+            <div><dt>Price gain on shares</dt><dd><Change v={(value - cost) / 100} fmt={(v) => signedMoney(toCents(v))} /></dd></div>
+            <div><dt>Dividends received</dt><dd className="rating">{money(w.dividendsCents)}</dd></div>
+          </dl>
+        </div>
+        {nw.length > 1
+          ? <Chart dates={dates} height={190} fmt={(v) => credits(v)} active={at} onActive={setAt} area series={[{ name: 'Net worth', values: nw.map((x) => x.v / 100), color: 'var(--rating)' }]} label={`Net worth over time, from ${credits(nw[0].v / 100)} to ${credits(nw[nw.length - 1].v / 100)} credits.`} />
+          : <p className="empty">The line starts with your first trade.</p>}
+        <p className="small muted">Play credits on a test market, with no real value.</p>
+      </section>
 
       {intro && (
         <section className="panel intro" aria-labelledby="intro-t">
@@ -53,36 +96,8 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         </section>
       )}
 
-      <div className="halves">
-        <p className="bridge">Your players’ ratings decide what you’re paid; their prices decide what your shares are worth</p>
-        <section className="half player" aria-labelledby="pay">
-          <div><h2 className="lab" id="pay">Next payout, if ratings hold</h2><span className="big rating"><Live value={rows.length ? proj.next : 0} /></span>
-            <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? <>Paid in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</> : 'Back a player and his shares start earning from the next payout.'}</p>
-            {rows.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>You hold {pct(proj.weightShare)} of all the rating weight in the market, so you get that much of today’s {credits(pool.payoutToday)} credit payout.</p>}</div>
-          <div className="filters">
-            <a className="btn press" href="#dividends" onClick={(e) => { e.preventDefault(); e.stopPropagation(); goDividends(); }}>How it’s worked out</a>
-          </div>
-          <div className="whatif" role="group" aria-label="Change what the projection assumes">
-            <label>Credits in the pool<input type="number" min={0} step={1000} inputMode="numeric" value={params.balance} onChange={(e) => setParam('balance', e.target.valueAsNumber)} /></label>
-            <label>Paid out each day, % of the pool<input type="number" min={0} max={100} step={0.05} inputMode="decimal" value={+(params.drain * 100).toFixed(3)} onChange={(e) => setParam('drain', Math.min(100, e.target.valueAsNumber) / 100)} /></label>
-            <label className="wide">Your players’ ratings move by <b>{params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}{Math.abs(params.shift)} points</b>
-              <input type="range" min={-100} max={100} step={5} value={params.shift} onChange={(e) => setParam('shift', e.target.valueAsNumber)} aria-label="Rating change in points for all your players" /></label>
-          </div>
-          <p className="small" role="status" style={{ color: 'var(--rating)' }}>{changed ? <>This projection uses your changes, not today’s figures. <button type="button" className="link" onClick={() => setParams(base)}>Back to today’s figures</button></> : ''}</p>
-        </section>
-        <section className="half share" aria-labelledby="worth">
-          <div><h2 className="lab" id="worth">Total, credits and shares</h2><span className="big"><Live value={(w.cents + value) / 100} /></span></div>
-          <dl className="facts">
-            <div><dt>Credits to spend</dt><dd>{money(w.cents)}</dd></div>
-            <div><dt>Shares worth</dt><dd>{money(value)}</dd></div>
-            <div><dt>Price gain on shares</dt><dd><Change v={(value - cost) / 100} fmt={(v) => signedMoney(toCents(v))} /></dd></div>
-            <div><dt>Dividends received</dt><dd className="rating">{money(w.dividendsCents)}</dd></div>
-          </dl>
-        </section>
-      </div>
-
       <section className="section" aria-labelledby="hold-t">
-        <div className="intro-head"><h2 id="hold-t">Your players</h2><a className="btn press" href={href.rankings}>Find players</a></div>
+        <div className="intro-head"><h2 id="hold-t">Your assets</h2><a className="btn press" href={href.rankings}>Find players</a></div>
         {rows.length > 0 && (
           <div className="filters" role="group" aria-label="Find and order your players" style={{ marginBottom: 12 }}>
             <label className="sr" htmlFor="pf-q">Find a player</label><input id="pf-q" type="search" placeholder="Find a player or club…" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" style={{ flex: '1 1 200px' }} />
@@ -93,7 +108,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
           </div>
         )}
         {rows.length === 0 ? (
-          <p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> and back your first one.</p>
+          <><div className="cashline"><span>Credits</span><span>{money(w.cents)}</span></div><p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> and back your first one.</p></>
         ) : (
           <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Paid</th><th className="num hide-phone">Price now</th><th className="num">Worth</th><th className="num hide-phone">Gain</th><th className="num hide-phone">Dividends so far</th><th className="num">Next payout</th></tr></thead>
             <tbody>{shown.map((r) => { const pr = proj.rows.find((x: any) => x.id === r.id); return (
@@ -106,7 +121,8 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
                 <td className="num hide-phone">{r.costCents ? <Change v={(r.value - r.costCents) / 100} fmt={(v) => signedMoney(toCents(v))} /> : '–'}</td>
                 <td className="num hide-phone rating">{money(r.dividendsCents ?? 0)}</td>
                 <td className="num rating">{credits(pr?.next ?? 0)}</td>
-              </tr>); })}</tbody></table></div>
+              </tr>); })}
+              <tr className="cash"><td>Credits<span className="tiny faint" style={{ display: 'block' }}>To spend</span></td><td /><td className="hide-phone" /><td className="hide-phone" /><td className="num">{money(w.cents)}</td><td className="hide-phone" /><td className="hide-phone" /><td /></tr></tbody></table></div>
         )}
       </section>
 
@@ -114,6 +130,22 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         <section className="section" aria-labelledby="ord-t"><h2 id="ord-t">Open orders</h2>
           <ul className="rows">{w.orders.map((o) => <li key={o.id} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}><span>{o.side === 'buy' ? 'Buy' : 'Sell'} {fmtShares(o.shares)} of <a className="link" href={href.player(o.playerId)}>{o.name}</a> at {o.side === 'buy' ? 'most' : 'least'} {credits(o.limit)}<span className="tiny faint" style={{ display: 'block' }}>Placed {stamp(o.at)}</span></span><button type="button" className="btn press" onClick={() => { cancelOrder(o.id); toast('Order cancelled.'); }}>Cancel</button></li>)}</ul>
         </section>)}
+
+      <section className="section payout" aria-labelledby="pay">
+        <h2 id="pay">Payout</h2>
+        <span className="big rating"><Live value={yearly} decimals={2} />%<span className="small muted" style={{ marginLeft: 8, fontSize: 16, fontWeight: 500 }}>a year</span></span>
+        <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? 'Next payout times 365, over what your shares are worth. A projection, not a promise: it holds only while ratings, prices and the pool stay as they are.' : 'Back a player and his shares start earning from the next payout.'}</p>
+        {rows.length > 0 && <p style={{ marginTop: 10 }}>Next payout <b className="rating">{credits(proj.next)}</b> credits, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
+        {rows.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>You hold {pct(proj.weightShare)} of all the rating weight in the market, so you get that much of today’s {credits(pool.payoutToday)} credit payout.</p>}
+        <div className="filters" style={{ marginTop: 12 }}><a className="btn press" href="#dividends" onClick={(e) => { e.preventDefault(); e.stopPropagation(); goDividends(); }}>How it’s worked out</a></div>
+        <div className="whatif" role="group" aria-label="Change what the projection assumes">
+          <label>Credits in the pool<input type="number" min={0} step={1000} inputMode="numeric" value={params.balance} onChange={(e) => setParam('balance', e.target.valueAsNumber)} /></label>
+          <label>Paid out each day, % of the pool<input type="number" min={0} max={100} step={0.05} inputMode="decimal" value={+(params.drain * 100).toFixed(3)} onChange={(e) => setParam('drain', Math.min(100, e.target.valueAsNumber) / 100)} /></label>
+          <label className="wide">Your players’ ratings move by <b>{params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}{Math.abs(params.shift)} points</b>
+            <input type="range" min={-100} max={100} step={5} value={params.shift} onChange={(e) => setParam('shift', e.target.valueAsNumber)} aria-label="Rating change in points for all your players" /></label>
+        </div>
+        <p className="small" role="status" style={{ color: 'var(--rating)' }}>{changed ? <>This projection uses your changes, not today’s figures. <button type="button" className="link" onClick={() => setParams(base)}>Back to today’s figures</button></> : ''}</p>
+      </section>
 
       <section className="section" id="dividends" aria-labelledby="div-t" style={{ scrollMarginTop: 80 }}>
         <h2 id="div-t">Dividends</h2>

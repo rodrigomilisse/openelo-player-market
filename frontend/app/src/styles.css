@@ -268,3 +268,12 @@ details.q p { margin-top: 8px; }
 
 .crest { display: inline-block; width: 1.2em; height: 1.2em; margin-right: 0.4em; vertical-align: -0.2em; object-fit: contain; flex: none; }
 .crest.mono { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; margin-right: 0.5em; vertical-align: -0.4em; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); font: 700 0.6em/1 var(--font); letter-spacing: 0.02em; }
+
+/* Portfolio: net worth first, then assets, then the payout */
+.nw-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; margin-bottom: 8px; }
+.nw-big { font-size: clamp(52px, 9vw, 88px); }
+.nw-delta { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+.nw-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.cashline { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+tr.cash td { color: var(--muted); }
+.payout .big { margin-bottom: 4px; }
