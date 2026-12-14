@@ -21,8 +21,8 @@ export async function marketById() {
 
 /* Everything the reader holds, priced now, with the next payout if ratings stay as they are. */
 export async function portfolio(opts) {
-  const w = wallet();
   const byId = await marketById();
+  const w = isDemo() ? demoWallet(byId) : wallet();
   const proj = await getProjection(w.positions, opts);
   const next = new Map(proj.rows.map((r) => [r.id, r]));
   const rows = Object.entries(w.positions).filter(([, x]) => x.shares > 0).map(([id, x]) => ({ id, ...x, p: byId.get(id), proj: next.get(id) })).filter((x) => x.p)
@@ -59,7 +59,7 @@ export function countdown(el, at) {
 export function netWorthSeries(w, sharesWorth) {
   const ev = (w.history || []).filter((e) => e.kind === 'buy' || e.kind === 'sell' || e.kind === 'dividend').slice().sort((a, b) => a.at - b.at);
   const now = { at: Date.now(), v: w.credits + sharesWorth };
-  if (!ev.length) return [{ at: now.at - 1, v: now.v }, now].slice(1);
+  if (!ev.length) return [{ at: now.at - 7 * 86400000, v: now.v }, now];   // nothing yet: a flat line
   let cash = w.credits - ev.reduce((s, e) => s + e.credits, 0);
   const held = new Map(), last = new Map();
   const pts = [{ at: ev[0].at - 1, v: cash }];
@@ -74,4 +74,29 @@ export function netWorthSeries(w, sharesWorth) {
   }
   pts.push(now);
   return pts;
+}
+
+/* ?demo on the page: a made-up account (real players, invented trades) so the layout can be seen filled in. Nothing is saved. */
+export const isDemo = () => /[?&]demo\b/.test(location.search);
+export function demoWallet(byId) {
+  const day = 86400000, now = Date.now(), ids = [...byId.keys()].slice(0, 4);
+  const history = [], positions = {};
+  let credits = 10000, dividends = 0;
+  ids.forEach((id, i) => {
+    const p = byId.get(id), price = p.price || 110, start = [38, 30, 21, 12][i], pay = price * [0.84, 0.92, 0.88, 0.96][i], big = [12, 8, 20, 5][i];
+    let shares = 0, cost = 0;
+    for (let k = 0; k < 6; k++) {
+      const age = start - k * ((start - 2) / 5), px = pay + (price * 0.99 - pay) * (k / 5), n = k === 0 ? big : 1;
+      history.push({ at: now - age * day, kind: 'buy', id, name: p.name, shares: n, credits: -n * px });
+      credits -= n * px; shares += n; cost += n * px;
+    }
+    positions[id] = { shares, cost, opened: now - start * day, dividends: 0 };
+  });
+  for (let d = 30; d >= 1; d--) {
+    const amount = 0.18 + (30 - d) * 0.012;
+    history.push({ at: now - d * day, kind: 'dividend', credits: amount, rows: ids.map((id) => ({ id, name: byId.get(id).name, credits: amount / ids.length })) });
+    credits += amount; dividends += amount;
+  }
+  ids.forEach((id) => { positions[id].dividends = dividends / ids.length; });
+  return { credits, positions, watch: [], history: history.sort((a, b) => b.at - a.at), dividends, orders: [] };
 }

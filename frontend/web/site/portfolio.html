@@ -79,6 +79,7 @@
   <header data-shell="header"></header>
   <main>
     <section class="glass-panel nw" aria-labelledby="pf-title">
+      <p class="preview-note" data-field="demo" hidden><strong>Demo data.</strong> Invented holdings and trades, to show the layout. Nothing is saved.</p>
       <div class="nw-head">
         <div>
           <h1 id="pf-title">Net worth</h1>
@@ -91,14 +92,6 @@
       <p class="preview-note" data-note="play"><strong>Play money.</strong> Credits and shares on a test market; they have no real value.</p>
     </section>
 
-    <section class="glass-panel intro" aria-labelledby="intro-title" data-field="intro" hidden>
-      <div class="section-head"><h2 id="intro-title">How the market works</h2><button class="button" type="button" data-field="intro-close">Got it</button></div>
-      <ol class="steps">
-        <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
-        <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player's rating. The higher his OpenElo, the more each share earns.</li>
-        <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they'll pay. The platform doesn't buy shares back.</li>
-      </ol>
-    </section>
 
     <section class="glass-panel" aria-labelledby="pos-title">
       <div class="section-head"><h2 id="pos-title">Your assets</h2><a class="button" href="rankings.html">Find players</a></div>
@@ -135,13 +128,22 @@
         <p class="whatif-note" role="status" data-field="whatif-note"></p>
       </div>
     </section>
+
+    <section class="glass-panel intro" aria-labelledby="intro-title" data-field="intro" hidden>
+      <div class="section-head"><h2 id="intro-title">How the market works</h2><button class="button" type="button" data-field="intro-close">Got it</button></div>
+      <ol class="steps">
+        <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
+        <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player's rating. The higher his OpenElo, the more each share earns.</li>
+        <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they'll pay. The platform doesn't buy shares back.</li>
+      </ol>
+    </section>
   </main>
   <div data-shell="footer"></div>
 </div>
 <script type="module">
   import { shell, field, escape, number, crest } from './site.js';
   import { getPool, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
-  import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries } from './market-ui.js';
+  import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo } from './market-ui.js';
   shell();
   const pool = await getPool();
   const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
@@ -176,6 +178,7 @@
     field('shift-out').textContent = `${params.shift > 0 ? '+' : params.shift < 0 ? '−' : ''}${Math.abs(params.shift)} points`;
     field('whatif-note').textContent = changed ? 'This projection uses your changes, not today\'s figures.' : '';
     const total = w.credits + value;
+    field('demo').hidden = !isDemo();
     // net worth: the line over time, scrubbed to drive the headline number
     const series = netWorthSeries(w, value);
     const nwBig = field('nw'), nwDelta = field('nw-delta');

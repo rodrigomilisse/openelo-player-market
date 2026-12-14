@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { demoWallet, isDemo } from '../lib/demo';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, useToast } from '../components/ui';
@@ -18,7 +19,7 @@ function netWorth(w: Wallet, sharesWorth: number): { d: string; v: number }[] {
   const ev = w.history.filter((e) => e.kind === 'buy' || e.kind === 'sell' || e.kind === 'dividend').slice().sort((a, b) => a.at - b.at);
   const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
   const today = { d: iso(Date.now()), v: w.cents + sharesWorth };
-  if (!ev.length) return [today];
+  if (!ev.length) return [{ d: iso(Date.now() - 7 * 86_400_000), v: today.v }, today];   // nothing yet: a flat line
   let cash = w.cents - ev.reduce((s, e) => s + e.cents, 0);
   const held = new Map<string, number>(), last = new Map<string, number>(), byDay = new Map<string, number>();
   byDay.set(iso(ev[0].at - 86_400_000), cash);
@@ -38,7 +39,7 @@ const pct = (x: number, d = 3) => `${(x * 100).toFixed(d)}%`;
 const goDividends = () => document.getElementById('dividends')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
 export function Portfolio({ focus }: { focus?: 'dividends' }) {
-  const w = useWallet(); const toast = useToast();
+  const real = useWallet(); const demo = isDemo(); const w = useMemo(() => (demo ? demoWallet() : real), [demo, real]); const toast = useToast();
   const [all, setAll] = useState(false);
   const [intro, setIntro] = useState(() => !seenIntro());
   const base = useMemo(() => { const p = getPool(); return { balance: p.balance as number, drain: p.drain as number, shift: 0 }; }, []);
@@ -68,6 +69,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
       <section className="panel nw" aria-labelledby="nw-t">
         <div className="nw-head">
           <div>
+            {demo && <p className="small" style={{ color: 'var(--rating)' }}><b>Demo data.</b> Invented holdings and trades, to show the layout. Nothing is saved.</p>}
             <h1 className="lab" id="nw-t">Net worth</h1>
             <span className="big nw-big" aria-live="polite"><Live value={shownWorth / 100} /></span>
             <p className="small muted nw-delta"><Change v={(shownWorth - nw[0].v) / 100} fmt={(v) => signedMoney(toCents(v))} /> since {nw.length > 1 ? day(dates[0]) : 'the start'}{at !== null ? `, on ${day(dates[at])}` : ''}</p>
@@ -85,16 +87,6 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
         <p className="small muted">Play credits on a test market, with no real value.</p>
       </section>
 
-      {intro && (
-        <section className="panel intro" aria-labelledby="intro-t">
-          <div className="intro-head"><h2 id="intro-t">How the market works</h2><button type="button" className="btn press" onClick={() => { setIntro(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* blocked */ } }}>Got it</button></div>
-          <ol className="steps">
-            <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
-            <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player’s rating. The higher his OpenElo, the more each share earns.</li>
-            <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they’ll pay. The platform doesn’t buy shares back.</li>
-          </ol>
-        </section>
-      )}
 
       <section className="section" aria-labelledby="hold-t">
         <div className="intro-head"><h2 id="hold-t">Your assets</h2><a className="btn press" href={href.rankings}>Find players</a></div>
@@ -133,7 +125,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
 
       <section className="section payout" aria-labelledby="pay">
         <h2 id="pay">Payout</h2>
-        <span className="big rating"><Live value={yearly} decimals={2} />%<span className="small muted" style={{ marginLeft: 8, fontSize: 16, fontWeight: 500 }}>a year</span></span>
+        <span className="big rating" style={{ alignItems: 'baseline', gap: 4 }}><Live value={yearly} decimals={2} /><span>%</span><span className="muted" style={{ marginLeft: 10, fontSize: 18, fontWeight: 500, letterSpacing: 0 }}>a year</span></span>
         <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? 'Next payout times 365, over what your shares are worth. A projection, not a promise: it holds only while ratings, prices and the pool stay as they are.' : 'Back a player and his shares start earning from the next payout.'}</p>
         {rows.length > 0 && <p style={{ marginTop: 10 }}>Next payout <b className="rating">{credits(proj.next)}</b> credits, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
         {rows.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>You hold {pct(proj.weightShare)} of all the rating weight in the market, so you get that much of today’s {credits(pool.payoutToday)} credit payout.</p>}
@@ -188,6 +180,17 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
               </tbody></table></div>)}
         </section>
       </section>
+
+      {intro && (
+        <section className="panel intro" aria-labelledby="intro-t">
+          <div className="intro-head"><h2 id="intro-t">How the market works</h2><button type="button" className="btn press" onClick={() => { setIntro(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* blocked */ } }}>Got it</button></div>
+          <ol className="steps">
+            <li><strong>Back a player.</strong> Buy shares from fans selling, or new shares at the new-share price.</li>
+            <li><strong>Get paid every day.</strong> One pool pays the whole market, split by each player’s rating. The higher his OpenElo, the more each share earns.</li>
+            <li><strong>Sell to fans.</strong> You sell to a fan who is bidding, at the price they’ll pay. The platform doesn’t buy shares back.</li>
+          </ol>
+        </section>
+      )}
 
       {w.history.length > 0 && (
         <section className="section" aria-labelledby="act-t"><h2 id="act-t">Recent activity</h2>
