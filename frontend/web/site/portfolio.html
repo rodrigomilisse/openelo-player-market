@@ -63,7 +63,7 @@
   .nw-ranges button { background: none; border: 1px solid transparent; border-radius: 999px; color: var(--muted); font: inherit; font-weight: 600; padding: 5px 12px; cursor: pointer }
   .nw-ranges button[aria-pressed=true] { color: var(--ink); border-color: var(--line); background: rgba(var(--well), 0.5) }
   .nw-chart { margin-top: 10px; touch-action: pan-y }
-  .nw-chart { overflow: hidden }
+  
   .nw-chart svg { display: block; width: 100%; height: 200px; overflow: visible; cursor: crosshair }
   .nw-chart .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 4px }
   .nw-line { fill: none; stroke: var(--elo); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round }
@@ -165,20 +165,25 @@
   intro.hidden = seen;
   field('intro-close').addEventListener('click', () => { intro.hidden = true; try { localStorage.setItem('openelo-market-intro', '1'); } catch { /* */ } });
   countdown(field('clock'), pool.nextPayoutAt);
-  let range = 'max', stretch = null, lastSpan = null;
+  let sceneOn = false;
+  let range = 'max', moved = false, winStart = null, tween = 0;
   const DAY = 86400000, SPAN = { '1d': 1, '1w': 7, '1m': 30, '3m': 90, '1y': 365 };
-  // the part of the line inside the range, starting at the value held when the range begins
-  const windowed = (all, key) => {
-    if (key === 'max') return all;
-    const end = all[all.length - 1].at, t0 = key === 'ytd' ? Date.UTC(new Date().getUTCFullYear(), 0, 1) : end - SPAN[key] * DAY;
+  // when the range's window begins, never before the first point
+  const startOf = (all, key) => {
+    const end = all[all.length - 1].at;
+    const t = key === 'max' ? all[0].at : key === 'ytd' ? Date.UTC(new Date().getUTCFullYear(), 0, 1) : end - SPAN[key] * DAY;
+    return Math.max(all[0].at, t);
+  };
+  // the line from t0 on, starting at the value held then
+  const windowedFrom = (all, t0) => {
     if (t0 <= all[0].at) return all;
     let v0 = all[0].v; for (const p of all) if (p.at <= t0) v0 = p.v;
     return [{ at: t0, v: v0 }, ...all.filter((p) => p.at > t0)];
   };
   document.querySelector('.nw-ranges').addEventListener('click', (e) => {
     const b = e.target.closest('[data-range]'); if (!b) return;
-    const before = range; range = b.dataset.range; stretch = { from: before, to: range };
-    zoomScene({ '1d': 0.24, '1w': 0.19, '1m': 0.14, '3m': 0.09, ytd: 0.06, '1y': 0.03, max: 0 }[range]);
+    range = b.dataset.range; moved = true;
+    zoomScene({ '1d': 0.07, '1w': 0.06, '1m': 0.045, '3m': 0.03, ytd: 0.02, '1y': 0.012, max: 0 }[range]);   // a wider range leans back a touch
     document.querySelectorAll('.nw-ranges button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     draw();
   });
@@ -186,7 +191,7 @@
     await checkOrders();
     const orders = account().orders || [];
         field('orders').innerHTML = orders.map((o) => `<li><span>${o.side === 'buy' ? 'Buy' : 'Sell'} ${o.shares} <a href="${tradeUrl(o.playerId)}">${escape(o.name)}</a> at ${o.side === 'buy' ? 'most' : 'least'} ${cr(o.limit)}</span><button class="button" type="button" data-cancel="${o.id}">Cancel</button></li>`).join('');
-    boxScene();
+    if (!sceneOn) { sceneOn = true; boxScene(); }
     const params = readParams();
     const live = await getPool(0, params);
     const { w, rows: all, proj, value, cost, gain } = await portfolio(params);
@@ -203,37 +208,44 @@
     field('demo').hidden = !isDemo();
     // net worth: the line over time, scrubbed to drive the headline number
     const full = netWorthSeries(w, value);
-    const series = windowed(full, range);
     const nwBig = field('nw'), nwDelta = field('nw-delta');
     const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const showAt = (i) => {
-      const pt = series[i], last = i === series.length - 1, base = series[0].v, d = pt.v - base;
-      roll(nwBig, pt.v);
-      nwDelta.innerHTML = `<span class="${tone(d)}">${signedCr(d)}</span> since ${series.length > 1 ? day(series[0].at) : 'the start'}${last ? '' : `, on ${day(pt.at)}`}`;
+    // the line is drawn for a window that starts at winStart; changing the range slides that start, so the line grows or shrinks from where it is
+    const paint = (series) => {
+      const showAt = (i) => {
+        const pt = series[i], last = i === series.length - 1, d = pt.v - series[0].v;
+        roll(nwBig, pt.v);
+        nwDelta.innerHTML = `<span class="${tone(d)}">${signedCr(d)}</span> since ${series.length > 1 ? day(series[0].at) : 'the start'}${last ? '' : `, on ${day(pt.at)}`}`;
+      };
+      showAt(series.length - 1);
+      const W = 800, H = 200, lo = Math.min(...series.map((p) => p.v)), hi = Math.max(...series.map((p) => p.v)), pad = (hi - lo) * 0.15 || 1;
+      const t0 = series[0].at, t1 = series[series.length - 1].at || t0 + 1;
+      const X = (p) => (series.length > 1 ? ((p.at - t0) / Math.max(1, t1 - t0)) * W : W);
+      const Y = (v) => H - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * H;
+      const line = series.map((p, i) => `${i ? 'L' : 'M'}${X(p).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('');
+      field('nw-chart').innerHTML = series.length > 1
+        ? `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Net worth over time, from ${cr(series[0].v)} to ${cr(total)} credits"><line class="nw-base" x1="0" x2="${W}" y1="${Y(series[0].v).toFixed(1)}" y2="${Y(series[0].v).toFixed(1)}"/><path class="nw-area" d="${line}L${W} ${H}L0 ${H}Z"/><path class="nw-line" d="${line}"/></svg><div class="ends"><span>${day(t0)}</span><span>Today</span></div>`
+        : '<p class="empty">The line starts with your first trade.</p>';
+      const svg = field('nw-chart').querySelector('svg');
+      if (svg) {
+        const pick = (e) => { const r = svg.getBoundingClientRect(), t = t0 + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (t1 - t0); let k = 0; series.forEach((p, i) => { if (Math.abs(p.at - t) < Math.abs(series[k].at - t)) k = i; }); showAt(k); };
+        svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick);
+        svg.addEventListener('pointerleave', () => showAt(series.length - 1));
+      }
     };
-    showAt(series.length - 1);
-    const W = 800, H = 200, lo = Math.min(...series.map((p) => p.v)), hi = Math.max(...series.map((p) => p.v)), pad = (hi - lo) * 0.15 || 1;
-    const t0 = series[0].at, t1 = series[series.length - 1].at || t0 + 1;
-    const X = (p) => (series.length > 1 ? ((p.at - t0) / Math.max(1, t1 - t0)) * W : W);
-    const Y = (v) => H - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * H;
-    const line = series.map((p, i) => `${i ? 'L' : 'M'}${X(p).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('');
-    field('nw-chart').innerHTML = series.length > 1
-      ? `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Net worth over time, from ${cr(series[0].v)} to ${cr(total)} credits"><line class="nw-base" x1="0" x2="${W}" y1="${Y(series[0].v).toFixed(1)}" y2="${Y(series[0].v).toFixed(1)}"/><path class="nw-area" d="${line}L${W} ${H}L0 ${H}Z"/><path class="nw-line" d="${line}"/></svg><div class="ends"><span>${day(t0)}</span><span>Today</span></div>`
-      : '<p class="empty">The line starts with your first trade.</p>';
-    const svg = field('nw-chart').querySelector('svg');
-    const span = t1 - t0;
-    if (svg && stretch && lastSpan && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // a shorter range stretches the line out from the right, a longer one shrinks it in
-      const f = Math.max(0.25, Math.min(3, span / lastSpan));
-      svg.style.transformOrigin = '100% 100%';
-      svg.animate([{ transform: `scaleX(${f}) scaleY(${f > 1 ? 1.12 : 0.88})`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    }
-    stretch = null; lastSpan = span;
-    if (svg) {
-      const pick = (e) => { const r = svg.getBoundingClientRect(), t = t0 + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (t1 - t0); let k = 0; series.forEach((p, i) => { if (Math.abs(p.at - t) < Math.abs(series[k].at - t)) k = i; }); showAt(k); };
-      svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick);
-      svg.addEventListener('pointerleave', () => showAt(series.length - 1));
-    }
+    const target = startOf(full, range);
+    cancelAnimationFrame(tween);
+    if (moved && winStart != null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const from = winStart, began = performance.now();
+      const step = (now) => {
+        const u = Math.min(1, (now - began) / 650), k = 1 - (1 - u) ** 3;   // eases out
+        winStart = from + (target - from) * k;
+        paint(windowedFrom(full, winStart));
+        if (u < 1) tween = requestAnimationFrame(step);
+      };
+      step(began);
+    } else { winStart = target; paint(windowedFrom(full, target)); }
+    moved = false;
     roll(field('k-credits'), w.credits); roll(field('k-value'), value); roll(field('k-gain'), gain, { signed: true }); roll(field('k-div'), w.dividends);
     // payout: the annual yield on the shares you hold (credits are not invested, so they are left out)
     const yearly = value > 0 ? (proj.next * 365 / value) * 100 : 0;

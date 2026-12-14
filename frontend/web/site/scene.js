@@ -238,7 +238,7 @@ function createWorld({ count } = {}) {
       if (t >= 1) { arrival = null; camera.fov = 50; }
     }
     if (small()) pos = look.clone().add(tmp.copy(pos).sub(look).multiplyScalar(phoneDolly(camera.aspect)));
-    zoomEased += (zoomTarget - zoomEased) * (reducedMotion ? 1 : Math.min(1, dt * 2.5));
+    zoomEased += (zoomTarget - zoomEased) * (reducedMotion ? 1 : Math.min(1, dt * 1.6));
     if (zoomEased > 0.0005) pos = look.clone().add(tmp.copy(pos).sub(look).multiplyScalar(1 - zoomEased));
     const sh = small() ? 0 : p.shift;   // the scene sits right of hero text, centred on stages
     if (lastShift === null || Math.abs(sh - lastShift) > 0.0005) {
