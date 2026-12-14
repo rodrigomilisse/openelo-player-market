@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { demoWallet, isDemo } from '../lib/demo';
 import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
-import { Change, Segmented, useToast } from '../components/ui';
+import { Change, Segmented, Sheet, useToast } from '../components/ui';
 import { getMarket, getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
 import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
 import { href, navigate } from '../lib/router';
@@ -71,6 +71,8 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const paid = w.history.filter((h) => h.kind === 'dividend');
   const hi = Math.max(0.01, ...proj.rows.map((r: any) => r.high));
   const nextOf = (id: string) => proj.rows.find((x: any) => x.id === id)?.next ?? 0;
+  const [allPaid, setAllPaid] = useState(false);
+  const payRow = (h: (typeof paid)[number]) => <li key={h.at} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto auto' }}><span>{stamp(h.at)}</span><span className="small muted">{h.rows?.length ?? 0} {h.rows?.length === 1 ? 'player' : 'players'}</span><span className="rating">+{money(h.cents)}</span></li>;
   const gainOf = (r: any) => (r.costCents ? r.value - r.costCents : 0);
   const shown = rows.filter((r) => !q.trim() || `${r.m?.name} ${r.m?.club}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === 'name' ? String(a.m?.name).localeCompare(String(b.m?.name)) : sort === 'payout' ? nextOf(b.id) - nextOf(a.id) : sort === 'value' ? b.value - a.value : sort === 'gain' ? gainOf(b) - gainOf(a) : b.shares - a.shares);
@@ -209,7 +211,11 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
                 <tr><td><b>Total</b></td><td /><td className="num hide-phone muted">{pct(proj.weightShare, 4)}</td><td className="hide-phone muted small">{credits(proj.low)} to {credits(proj.high)}</td><td className="num rating"><b>{credits(proj.next)}</b></td></tr>
               </tbody></table></div>)}
         </section>
-        <div className="cols">
+        <section className="section" aria-labelledby="hist-t">
+          <div className="intro-head"><h3 id="hist-t">Payouts received</h3>{paid.length > 5 && <button type="button" className="btn press" onClick={() => setAllPaid(true)}>More ({paid.length - 5} older)</button>}</div>
+          {paid.length === 0 ? <p className="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC; the projection above shows what it would be.</p> : (
+            <ul className="rows">{paid.slice(0, 5).map(payRow)}</ul>)}
+        </section>
           <section className="section" aria-labelledby="how-t">
             <h3 id="how-t">How your slice is worked out</h3>
             <dl className="formula">
@@ -218,12 +224,6 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
             </dl>
             <p className="small muted">A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn’t matter, only his rating and how much weight everyone else holds. When more fans buy, each share’s slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
           </section>
-          <section className="section" aria-labelledby="hist-t">
-            <h3 id="hist-t">Payouts received</h3>
-            {paid.length === 0 ? <p className="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC; the projection above shows what it would be.</p> : (
-              <ul className="rows">{paid.map((h) => <li key={h.at} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto auto' }}><span>{stamp(h.at)}</span><span className="small muted">{h.rows?.length ?? 0} {h.rows?.length === 1 ? 'player' : 'players'}</span><span className="rating">+{money(h.cents)}</span></li>)}</ul>)}
-          </section>
-        </div>
       </section>
 
       {intro && (
@@ -236,6 +236,8 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
           </ol>
         </section>
       )}
+
+      <Sheet open={allPaid} onClose={() => setAllPaid(false)} title="Payouts received"><ul className="rows" style={{ padding: '0 16px 24px' }}>{paid.map(payRow)}</ul></Sheet>
 
       {w.history.length > 0 && (
         <section className="section" aria-labelledby="act-t"><h2 id="act-t">Recent activity</h2>

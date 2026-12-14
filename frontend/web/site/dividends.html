@@ -27,6 +27,8 @@
   .formula .t { color: var(--elo) }
   .explain p { color: var(--muted); max-width: 70ch }
   td small { display: block; color: var(--muted) }
+  dialog.full-sheet { width: min(760px, 100vw); height: 100vh; max-height: 100vh; margin: 0 0 0 auto; padding: 24px; border: 0; border-left: 1px solid var(--line); background: rgb(var(--pane-2)); color: var(--ink); overflow-y: auto }
+  dialog.full-sheet::backdrop { background: rgba(0, 0, 0, 0.55) }
   td.bar { min-width: 140px }
 </style>
 <link rel="stylesheet" href="mobile.css" media="(max-width: 860px), (max-height: 500px)">
@@ -48,11 +50,6 @@
 
     <div class="pool" data-field="pool"></div>
 
-    <section class="glass-panel explain" aria-labelledby="how-title">
-      <h2 id="how-title">How your slice is worked out</h2>
-      <p class="formula">his weight = 10<sup>rating ÷ 400</sup> &nbsp;·&nbsp; your payout = <span class="t">today's payout × your weight ÷ all weight held</span></p>
-      <p>A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn't matter, only his rating, and how much weight everyone else holds. When more fans buy, each share's slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
-    </section>
 
     <section class="glass-panel" aria-labelledby="proj-title">
       <div class="section-head"><h2 id="proj-title">Your next payout, player by player</h2></div>
@@ -63,6 +60,13 @@
     <section class="glass-panel" aria-labelledby="hist-title">
       <h2 id="hist-title">Payouts received</h2>
       <div data-field="history"></div>
+      <button class="button" type="button" data-field="more" hidden>More</button>
+    </section>
+    <dialog class="full-sheet" data-field="all" aria-labelledby="all-title"><div class="section-head"><h2 id="all-title">Payouts received</h2><button class="button" type="button" data-field="all-close">Close</button></div><div data-field="all-list"></div></dialog>
+    <section class="glass-panel explain" aria-labelledby="how-title">
+      <h2 id="how-title">How your slice is worked out</h2>
+      <p class="formula">his weight = 10<sup>rating ÷ 400</sup> &nbsp;·&nbsp; your payout = <span class="t">today's payout × your weight ÷ all weight held</span></p>
+      <p>A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn't matter, only his rating, and how much weight everyone else holds. When more fans buy, each share's slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
     </section>
   </main>
   <div data-shell="footer"></div>
@@ -89,11 +93,18 @@
       <tr><td><strong>Total</strong></td><td></td><td class="num muted">${(proj.weightShare * 100).toFixed(4)}%</td><td class="muted">${cr(proj.low)} to ${cr(proj.high)}</td><td class="num gold money">${cr(proj.next)}</td></tr></tbody></table></div>`
       : '<p class="empty">Nothing to pay yet. <a href="rankings.html">Back a player</a> and his next payout shows here.</p>';
     const paid = w.history.filter((h) => h.kind === 'dividend');
-    field('history').innerHTML = paid.length ? `<ol class="rows">${paid.map((h) => `<li class="mover"><span>${new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-      <small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`).join('')}</ol>`
+    const row = (h) => `<li class="mover"><span>${new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+      <small>${h.rows.length} player${h.rows.length === 1 ? '' : 's'}</small><span class="e gold">+${cr(h.credits)}</span></li>`;
+    field('history').innerHTML = paid.length ? `<ol class="rows">${paid.slice(0, 5).map(row).join('')}</ol>`
       : '<p class="empty">No payouts yet. The first one arrives at the next payout, at midnight UTC. The portfolio page shows what it would be.</p>';
+    field('more').hidden = paid.length <= 5;
+    field('more').textContent = `More (${paid.length - 5} older)`;
+    field('all-list').innerHTML = `<ol class="rows">${paid.map(row).join('')}</ol>`;
   };
   await draw();
+  field('more').addEventListener('click', () => field('all').showModal());
+  field('all-close').addEventListener('click', () => field('all').close());
+  field('all').addEventListener('click', (e) => { if (e.target === field('all')) field('all').close(); });
   document.querySelector('main').addEventListener('pageshow-again', draw);
 </script>
 </body>
