@@ -66,6 +66,7 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const rows = Object.entries(w.positions).filter(([, p]) => p.shares > 0).map(([id, p]) => { const m = marketOf(id); return { id, ...p, m, value: p.shares * toCents(m?.price ?? 0) }; }).sort((a, b) => b.value - a.value);
   const value = rows.reduce((s, r) => s + r.value, 0), cost = rows.reduce((s, r) => s + r.costCents, 0);
   const proj = useMemo(() => getProjection(Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }])), params), [rows.map((r) => `${r.id}:${r.shares}`).join(), params]);
+  const baseProj = useMemo(() => getProjection(Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }])), base), [rows.map((r) => `${r.id}:${r.shares}`).join(), base]);
   const pool = getPool(proj.myWeight, params);
   const paid = w.history.filter((h) => h.kind === 'dividend');
   const hi = Math.max(0.01, ...proj.rows.map((r: any) => r.high));
@@ -73,7 +74,8 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
   const gainOf = (r: any) => (r.costCents ? r.value - r.costCents : 0);
   const shown = rows.filter((r) => !q.trim() || `${r.m?.name} ${r.m?.club}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === 'name' ? String(a.m?.name).localeCompare(String(b.m?.name)) : sort === 'payout' ? nextOf(b.id) - nextOf(a.id) : sort === 'value' ? b.value - a.value : sort === 'gain' ? gainOf(b) - gainOf(a) : b.shares - a.shares);
-  const yearly = value > 0 ? (proj.next * 365 * 100) / value : 0;   // % a year on the shares, credits left out
+  const yearly = value > 0 ? (proj.next * 365 * 100) / value : 0;
+  const yearlyBase = value > 0 ? (baseProj.next * 365 * 100) / value : 0;   // on today's figures, whatever the sliders say   // % a year on the shares, credits left out
   const [range, setRange] = useState<Range>('max');
   const nwAll = useMemo(() => netWorth(w, value), [w, value]);
   // the window's first day (a fractional index): changing the range slides it, so the line grows or shrinks from where it is
@@ -164,9 +166,13 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
 
       <section className="section payout" aria-labelledby="pay">
         <h2 id="pay">Payout</h2>
-        <span className="big rating" style={{ alignItems: 'baseline', gap: 4 }}><Live value={yearly} decimals={2} /><span>%</span><span className="muted" style={{ marginLeft: 10, fontSize: 18, fontWeight: 500, letterSpacing: 0 }}>a year</span></span>
-        <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? 'Next payout times 365, over what your shares are worth. A projection, not a promise: it holds only while ratings, prices and the pool stay as they are.' : 'Back a player and his shares start earning from the next payout.'}</p>
-        {rows.length > 0 && <p style={{ marginTop: 10 }}>Next payout <b className="rating"><Live value={proj.next} /></b> credits, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
+        <div className={`yield ${changed ? 'predicting' : ''}`}>
+          <span className={`big rating ${changed ? 'frozen' : ''}`} style={{ alignItems: 'baseline', gap: 4 }}><Live value={changed ? yearlyBase : yearly} decimals={2} flash={!changed} /><span>%</span><span className="muted yr">a year</span></span>
+          {changed && <span className="big pred" style={{ alignItems: 'baseline', gap: 4 }}><span aria-hidden="true" className="muted arrow">→</span><Live value={yearly} decimals={2} /><span>%</span><span className="muted yr">a year</span></span>}
+        </div>
+        <p className="small" style={{ marginTop: 6, color: changed ? 'var(--ink)' : 'var(--muted)' }}>{rows.length ? (changed ? <>Your prediction: <b>{yearly >= yearlyBase ? '+' : '−'}{Math.abs(yearly - yearlyBase).toFixed(2)} points</b> against the projection on today’s figures.</> : 'Projection, on today’s figures.') : ''}</p>
+        <p className="small muted" style={{ marginTop: 8 }}>{rows.length ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : 'Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.') : 'Back a player and his shares start earning from the next payout.'}</p>
+        {rows.length > 0 && <p style={{ marginTop: 10 }}>{changed ? 'Predicted next payout ' : 'Next payout '}{changed && <s className="muted" style={{ marginRight: 6 }}>{credits(baseProj.next)}</s>}<b className="rating"><Live value={proj.next} /></b> credits{changed ? ' (predicted)' : ''}, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC. One typical match each could make it anywhere from {credits(proj.low)} to {credits(proj.high)}.</p>}
         {rows.length > 0 && <p className="small muted" style={{ marginTop: 6 }}>You hold {pct(proj.weightShare)} of all the rating weight in the market, so you get that much of today’s {credits(pool.payoutToday)} credit payout.</p>}
         <div className="filters" style={{ marginTop: 12 }}><a className="btn press" href="#dividends" onClick={(e) => { e.preventDefault(); e.stopPropagation(); goDividends(); }}>How it’s worked out</a></div>
         <div className="whatif" role="group" aria-label="Change what the projection assumes">
@@ -187,6 +193,22 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
           <div><dt>Today’s payout to all holders</dt><dd>{credits(pool.payoutToday)}</dd></div>
           <div><dt>Of it is yours</dt><dd className="rating">{pct(proj.weightShare)}</dd></div>
         </dl>
+        <section className="section" aria-labelledby="proj-t">
+          <h3 id="proj-t">Your next payout, player by player</h3>
+          <p className="small muted">{changed ? 'Showing your prediction, with the changes you made above.' : 'If ratings stay as they are until the payout.'} The bar shows what one typical match (about 14 points either way) would do.</p>
+          {proj.rows.length === 0 ? <p className="empty">Nothing to pay yet. <a className="link" href={href.rankings}>Back a player</a> and his next payout shows here.</p> : (
+            <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Weight share</th><th className="hide-phone">One match either way</th><th className="num">Next payout</th></tr></thead>
+              <tbody>{proj.rows.slice().sort((a: any, b: any) => b.next - a.next).map((r: any) => (
+                <tr key={r.id}>
+                  <td><a className="link" href={href.player(r.id)}>{r.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.club}, OpenElo {int(r.rating)}</span></td>
+                  <td className="num">{int(r.shares)}</td>
+                  <td className="num hide-phone muted">{pct(r.weightShare, 4)}</td>
+                  <td className="hide-phone"><span className="range" title={`${credits(r.low)} to ${credits(r.high)}`}><i style={{ left: `${(r.low / hi) * 100}%`, right: `${100 - (r.high / hi) * 100}%` }} /><b style={{ left: `${(r.next / hi) * 100}%` }} /></span><span className="sr">{credits(r.low)} to {credits(r.high)}</span></td>
+                  <td className="num rating">{credits(r.next)}</td>
+                </tr>))}
+                <tr><td><b>Total</b></td><td /><td className="num hide-phone muted">{pct(proj.weightShare, 4)}</td><td className="hide-phone muted small">{credits(proj.low)} to {credits(proj.high)}</td><td className="num rating"><b>{credits(proj.next)}</b></td></tr>
+              </tbody></table></div>)}
+        </section>
         <div className="cols">
           <section className="section" aria-labelledby="how-t">
             <h3 id="how-t">How your slice is worked out</h3>
@@ -202,22 +224,6 @@ export function Portfolio({ focus }: { focus?: 'dividends' }) {
               <ul className="rows">{paid.map((h) => <li key={h.at} className="row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto auto' }}><span>{stamp(h.at)}</span><span className="small muted">{h.rows?.length ?? 0} {h.rows?.length === 1 ? 'player' : 'players'}</span><span className="rating">+{money(h.cents)}</span></li>)}</ul>)}
           </section>
         </div>
-        <section className="section" aria-labelledby="proj-t">
-          <h3 id="proj-t">Your next payout, player by player</h3>
-          <p className="small muted">If ratings stay as they are until the payout. The bar shows what one typical match (about 14 points either way) would do.</p>
-          {proj.rows.length === 0 ? <p className="empty">Nothing to pay yet. <a className="link" href={href.rankings}>Back a player</a> and his next payout shows here.</p> : (
-            <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Weight share</th><th className="hide-phone">One match either way</th><th className="num">Next payout</th></tr></thead>
-              <tbody>{proj.rows.slice().sort((a: any, b: any) => b.next - a.next).map((r: any) => (
-                <tr key={r.id}>
-                  <td><a className="link" href={href.player(r.id)}>{r.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.club}, OpenElo {int(r.rating)}</span></td>
-                  <td className="num">{int(r.shares)}</td>
-                  <td className="num hide-phone muted">{pct(r.weightShare, 4)}</td>
-                  <td className="hide-phone"><span className="range" title={`${credits(r.low)} to ${credits(r.high)}`}><i style={{ left: `${(r.low / hi) * 100}%`, right: `${100 - (r.high / hi) * 100}%` }} /><b style={{ left: `${(r.next / hi) * 100}%` }} /></span><span className="sr">{credits(r.low)} to {credits(r.high)}</span></td>
-                  <td className="num rating">{credits(r.next)}</td>
-                </tr>))}
-                <tr><td><b>Total</b></td><td /><td className="num hide-phone muted">{pct(proj.weightShare, 4)}</td><td className="hide-phone muted small">{credits(proj.low)} to {credits(proj.high)}</td><td className="num rating"><b>{credits(proj.next)}</b></td></tr>
-              </tbody></table></div>)}
-        </section>
       </section>
 
       {intro && (

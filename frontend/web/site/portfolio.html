@@ -33,6 +33,12 @@
   .whatif input[type=number], .list-controls input, .list-controls select { background: rgba(var(--well), 0.4); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; color: var(--ink); font: inherit }
   .list-controls[hidden], .whatif [hidden] { display: none }
   .whatif output { color: var(--ink); font-variant-numeric: tabular-nums }
+  .yield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px }
+  .yield .frozen { opacity: 0.5; text-decoration: line-through; text-decoration-thickness: 2px }
+  .yield .frozen, .yield .pred { font-size: clamp(30px, 4vw, 54px) }
+  .yield .pred { color: var(--ink); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 8px }
+  .yield .pred .arrow { color: var(--muted); font-size: 0.6em; margin-right: 6px }
+  .yield-label { margin: 4px 0 0; color: var(--muted) }
   .whatif-note { min-height: 1.4em; color: var(--elo); font-weight: 600 }
   .list-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px }
   .list-controls input[type=search] { flex: 1 1 200px; min-width: 0 }
@@ -113,9 +119,10 @@
     <section class="glass-panel payout" aria-labelledby="next-title">
       <div>
         <h2 id="next-title">Payout</h2>
-        <div class="big"><span data-field="yield-n"></span><small>% a year</small></div>
+        <div class="yield"><div class="big" data-field="yield-old"><span data-field="yield-n"></span><small>% a year</small></div><div class="big pred" data-field="yield-pred" hidden><span class="arrow" aria-hidden="true">→</span><span data-field="yield-p"></span><small>% a year</small></div></div>
+        <p class="yield-label" data-field="yield-label"></p>
         <p data-field="yield-note"></p>
-        <p>Next payout <strong data-field="next"></strong> credits, in <span class="clock" data-field="clock"></span></p>
+        <p><span data-field="next-label"></span> <s class="muted" style="margin: 0 6px" data-field="next-was"></s> <strong data-field="next"></strong> credits, in <span class="clock" data-field="clock"></span></p>
         <p data-field="next-note"></p>
         <p data-field="share"></p>
       </div>
@@ -147,7 +154,7 @@
 </div>
 <script type="module">
   import { shell, field, escape, number, crest } from './site.js';
-  import { getPool, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
+  import { getPool, getProjection, checkOrders, cancelOrder, wallet as account, marketBackend } from './api.js';
   import { boxScene, portfolio, cr, signedCr, tone, tradeUrl, countdown, netWorthSeries, isDemo, roll, zoomScene } from './market-ui.js';
   shell();
   const pool = await getPool();
@@ -249,11 +256,19 @@
     roll(field('k-credits'), w.credits); roll(field('k-value'), value); roll(field('k-gain'), gain, { signed: true }); roll(field('k-div'), w.dividends);
     // payout: the annual yield on the shares you hold (credits are not invested, so they are left out)
     const yearly = value > 0 ? (proj.next * 365 / value) * 100 : 0;
-    roll(field('yield-n'), yearly, { decimals: 2 });
+    // the projection on today's figures stays put; when the sliders change it, your prediction shows beside it
+    const baseProj = changed ? await getProjection(w.positions, { balance: defaults.balance, drain: defaults.drain, shift: 0 }) : proj;
+    const yearlyBase = value > 0 ? (baseProj.next * 365 / value) * 100 : 0;
+    field('yield-old').classList.toggle('frozen', changed); field('yield-pred').hidden = !changed;
+    roll(field('yield-n'), changed ? yearlyBase : yearly, { decimals: 2, flash: !changed });
+    if (changed) roll(field('yield-p'), yearly, { decimals: 2 });
+    field('yield-label').textContent = !all.length ? '' : changed ? `Your prediction: ${yearly >= yearlyBase ? '+' : '−'}${Math.abs(yearly - yearlyBase).toFixed(2)} points against the projection on today's figures.` : "Projection, on today's figures.";
     field('yield-note').textContent = all.length
-      ? `Next payout times 365, over what your shares are worth. A projection, not a promise: it holds only while ratings, prices and the pool stay as they are.`
+      ? (changed ? 'Prediction: next payout times 365, over what your shares are worth, using the changes you made. Nobody can promise it.' : `Next payout times 365, over what your shares are worth. It holds only while ratings, prices and the pool stay as they are.`)
       : 'Back a player and his shares start earning from the next payout.';
     roll(field('next'), all.length ? proj.next : 0);
+    field('next-label').textContent = changed ? 'Predicted next payout' : 'Next payout';
+    field('next-was').textContent = changed && all.length ? cr(baseProj.next) : '';
     field('next-note').textContent = all.length ? `One typical match each could make it anywhere from ${cr(proj.low)} to ${cr(proj.high)}.` : '';
     field('share').textContent = all.length ? `You hold ${(proj.weightShare * 100).toFixed(3)}% of all the rating weight in the market, so you get that much of ${changed ? 'the' : 'today\'s'} ${cr(live.payoutToday)} credit payout.` : '';
     const cashRow = `<tr class="cash"><td>Credits<small>To spend</small></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num money">${cr(w.credits)}</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>`;
