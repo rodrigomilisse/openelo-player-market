@@ -14,5 +14,11 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       OPENELO_CORS_ORIGINS: ${OPENELO_CORS_ORIGINS:-}
       OPENELO_CLOCK_MODE: system
+      # Mail (Gmail for the beta). All empty means sending is off. The password only ever lives in .env on the box.
+      OPENELO_SMTP_HOST: ${OPENELO_SMTP_HOST:-}
+      OPENELO_SMTP_PORT: ${OPENELO_SMTP_PORT:-587}
+      OPENELO_SMTP_USER: ${OPENELO_SMTP_USER:-}
+      OPENELO_SMTP_PASSWORD: ${OPENELO_SMTP_PASSWORD:-}
+      OPENELO_MAIL_FROM: ${OPENELO_MAIL_FROM:-}
       JAVA_TOOL_OPTIONS: -Xmx256m -Xss512k
     mem_limit: 420m
