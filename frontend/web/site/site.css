@@ -73,7 +73,8 @@ button, input, select { font: inherit; color: inherit }
 /* Header */
 .site-header { position: sticky; top: 12px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px;
   margin-top: 12px; padding: 10px 12px 10px 22px; border-radius: 999px }
-.logo { font-family: var(--display); font-weight: 800; font-size: 24px; text-decoration: none }
+.logo { font-family: var(--display); font-weight: 800; font-size: 24px; text-decoration: none; display: inline-flex; align-items: center; gap: 9px }
+.logo img { display: block }
 .site-header nav { display: flex; flex-wrap: wrap; gap: 4px 20px }
 .site-header nav a { color: var(--muted); text-decoration: none; font-weight: 500 }
 .site-header nav a:hover, .site-header nav a[aria-current="page"] { color: var(--ink) }

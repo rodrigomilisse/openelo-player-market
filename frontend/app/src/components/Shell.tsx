@@ -1,3 +1,4 @@
+import { Coin } from './Coin';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -49,7 +50,7 @@ export function TopBar({ route, onSearch, theme, setTheme }: { route: Route; onS
   return (
     <header className="top">
       <div className="in">
-        <a href={href.week} className="mark">OpenElo</a>
+        <a href={href.week} className="mark"><Coin size={24} />OpenElo</a>
         <nav className="nav" aria-label="Main">
           {PRIMARY.map(([h, l, , pages]) => <a key={h} href={h} aria-current={pages.includes(route.page) ? 'page' : undefined}>{l}</a>)}
           <span className="more-wrap rel"><button type="button" data-more-toggle aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)}>More</button>{more && <MoreMenu onClose={() => setMore(false)} theme={theme} setTheme={setTheme} />}</span>
@@ -58,7 +59,7 @@ export function TopBar({ route, onSearch, theme, setTheme }: { route: Route; onS
         <button type="button" className="searchbtn" onClick={onSearch}><Svg d={Icon.search} />Search players and clubs<kbd>{'⌘'}K</kbd></button>
         <button type="button" className="iconbtn hide-desk" aria-label="Search players and clubs" onClick={onSearch}><Svg d={Icon.search} /></button>
         <button type="button" className="iconbtn" aria-label={`Theme: ${theme}. Switch theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}><Svg d={theme === 'light' ? Icon.sun : Icon.moon} /></button>
-        <span className="bal">Play credits <b><Live value={w.cents / 100} /></b></span>
+        <span className="bal"><Coin size={16} />Play credits <b><Live value={w.cents / 100} /></b></span>
         <a className="acct-link" href={href.account} aria-current={route.page === 'account' ? 'page' : undefined} title={session ? `Signed in as ${session.email}` : 'Sign in or create an account'}>{session ? session.email.split('@')[0] : 'Sign in'}</a>
       </div>
     </header>

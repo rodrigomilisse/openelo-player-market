@@ -1,0 +1,4 @@
+/* The OpenElo credit: the champagne coin (frontend/web/design/coin/champagne), the app's mark and the sign beside credit amounts. */
+export function Coin({ size = 20 }: { size?: number }) {
+  return <svg className="coin" viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: '<circle cx="50" cy="50" r="48" fill="#cbb78d"/><circle cx="50" cy="50" r="46.6" fill="none" stroke="#fffaf0" stroke-width="3.2" opacity=".55"/><circle cx="50" cy="50" r="40.5" fill="none" stroke="#8f7b55" stroke-width="2.2"/><g transform="translate(33.98 27) scale(0.6571)"><path d="M14.88 0 L28.88 0 L14 70 L0 70 Z" fill="#4a3d24"/><path d="M14.88 0 L53.88 0 L51.12 13 L12.12 13 Z" fill="#4a3d24"/><path d="M-1.5 30 L43.5 30 L42.33 35.5 L-2.67 35.5 Z" fill="#4a3d24"/><path d="M-3.94 41.5 L41.06 41.5 L39.89 47 L-5.11 47 Z" fill="#4a3d24"/></g>' }} />;
+}
