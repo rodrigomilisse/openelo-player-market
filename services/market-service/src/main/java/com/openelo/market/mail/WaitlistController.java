@@ -39,13 +39,13 @@ class WaitlistController {
 	record Entry(String email, String country, String source, String wouldSpend, Integer amount) {
 	}
 
-	// Signed in: the mail goes to the account's own email and the entry is tied to the account. Otherwise the
-	// person gives an address.
+	// The address in the form (the app prefills a signed-in person's account email, and they may change it). Signed
+	// in, the entry is also tied to the account, and a blank address falls back to the account's email.
 	@PostMapping
 	ResponseEntity<Map<String, Object>> join(@RequestBody Entry entry,
 			@CookieValue(name = "openelo_session", required = false) String token) {
 		var session = accounts.session(token);
-		String raw = session.map(AccountService.Session::email).orElse(entry.email());
+		String raw = entry.email() != null && !entry.email().isBlank() ? entry.email() : session.map(AccountService.Session::email).orElse(null);
 		String email = raw == null ? "" : raw.trim().toLowerCase();
 		String country = entry.country() == null ? "" : entry.country().trim();
 		if (email.length() > 254 || !EMAIL.matcher(email).matches()) {

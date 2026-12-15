@@ -14,8 +14,10 @@ const state = () => { try { return localStorage.getItem(KEY); } catch { return n
 const remember = (v: 'joined' | 'later') => { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } };
 
 const CODES = 'AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NZ OM PA PE PG PH PK PL PT PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW'.split(' ');
-const STEPS = [10, 25, 50, 100, 250, 500, 1000, 2500];
-const euros = (n: number) => `${n.toLocaleString('en-GB')} euros`;
+/* The amount slider is logarithmic: each stretch of the track is the same multiple, 10 to 5,000 euros, rounded to a figure a person would say. */
+const LO = 10, HI = 5000;
+const amountAt = (t: number) => { const raw = LO * Math.pow(HI / LO, t / 100); const unit = raw < 100 ? 5 : raw < 1000 ? 50 : 250; return Math.max(LO, Math.round(raw / unit) * unit); };
+const euros = (n: number) => `${n.toLocaleString('en-GB')} euros${n >= HI ? ' or more' : ''}`;
 
 function useCountries() {
   return useMemo(() => {
@@ -29,18 +31,19 @@ function useCountries() {
 
 function Form({ source, onDone }: { source: string; onDone?: () => void }) {
   const session = useSession(); const { list, region } = useCountries();
-  const [spend, setSpend] = useState<'yes' | 'maybe' | 'no'>('maybe');
-  const [country, setCountry] = useState(region); const [step, setStep] = useState(3); const [email, setEmail] = useState('');
+  const [spend, setSpend] = useState<'yes' | 'maybe' | 'no'>('yes');
+  const [country, setCountry] = useState(region); const [step, setStep] = useState(50); const [email, setEmail] = useState(session?.email || ''); const [edited, setEdited] = useState(false);
+  useEffect(() => { if (!edited && session?.email) setEmail(session.email); }, [session?.email, edited]);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [done, setDone] = useState<string | null>(null);
   const where = list.find((c) => c.code === country)?.name || '';
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!where) { setMsg('Choose your country.'); return; }
-    if (!session && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) { setMsg('Enter a real email address.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) { setMsg('Enter a real email address.'); return; }
     setBusy(true); setMsg('');
     try {
-      await api.joinWaitlist({ email: session ? undefined : email.trim(), country: where, wouldSpend: spend, amount: spend === 'no' ? undefined : STEPS[step], source });
-      remember('joined'); setDone(session?.email || email.trim());
+      await api.joinWaitlist({ email: email.trim(), country: where, wouldSpend: spend, amount: spend === 'no' ? undefined : amountAt(step), source });
+      remember('joined'); setDone(email.trim());
     } catch (err: any) {
       setMsg(err?.status === 422 ? 'Check your email and country and try again.' : 'We could not save that. Try again in a moment.');
     }
@@ -57,13 +60,12 @@ function Form({ source, onDone }: { source: string; onDone?: () => void }) {
     <form className="auth-form" onSubmit={submit} noValidate>
       <div className="af"><span id={`wl-${source}-q`} style={{ fontSize: 14, fontWeight: 500 }}>Would you spend real money on this?</span>
         <Segmented full label="Would you spend real money" value={spend} onChange={setSpend} options={[{ value: 'yes', label: 'Yes' }, { value: 'maybe', label: 'Maybe' }, { value: 'no', label: 'No' }]} /></div>
-      {spend !== 'no' && <Slide label="About how much" value={step} min={0} max={STEPS.length - 1} step={1} onChange={setStep} fmt={(v) => euros(STEPS[v])} hint="A rough figure in total. Nothing is charged." />}
+      {spend !== 'no' && <Slide label="About how much" value={step} min={0} max={100} step={1} onChange={setStep} fmt={(v) => euros(amountAt(v))} hint="A rough figure in total. Nothing is charged." />}
       <div className="af"><label htmlFor={`wl-${source}-c`}>Where are you based</label>
         <span className="af-in"><select id={`wl-${source}-c`} value={country} onChange={(e) => setCountry(e.target.value)} style={{ flex: 1, minWidth: 0, border: 0, background: 'transparent', padding: '11px 0', fontSize: 16, color: 'inherit', outline: 'none' }}>
           <option value="">Choose your country</option>{list.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></span></div>
-      {session
-        ? <p className="small muted">We will use your account email, {session.email}.</p>
-        : <div className="af"><label htmlFor={`wl-${source}-e`}>Email</label><span className="af-in"><input id={`wl-${source}-e`} type="email" autoComplete="email" spellCheck={false} autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} /></span></div>}
+      <div className="af"><label htmlFor={`wl-${source}-e`}>Email for the confirmation{session && <span className="small faint" style={{ fontWeight: 400 }}> Your account email, change it if you like.</span>}</label>
+        <span className="af-in"><input id={`wl-${source}-e`} type="email" autoComplete="email" spellCheck={false} autoCapitalize="none" value={email} onChange={(e) => { setEmail(e.target.value); setEdited(true); }} /></span></div>
       {msg && <p className="err small" role="alert">{msg}</p>}
       <button type="submit" className="btn primary press" disabled={busy}>{busy ? 'Saving…' : 'Put me on the list'}</button>
       <p className="tiny faint">We keep your email, country and answers to decide where to launch, and write to you once when it opens. Credits today are play money with no value.</p>
