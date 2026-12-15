@@ -321,3 +321,5 @@ details.fine { margin-top: 8px; } details.fine summary { cursor: pointer; color:
 .mark { display: inline-flex; align-items: center; gap: 8px; }
 .bal { display: inline-flex; align-items: center; gap: 6px; }
 .coin { flex: none; }
+
+.seg { max-width: 100%; flex-wrap: wrap; }
