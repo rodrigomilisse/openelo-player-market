@@ -12,8 +12,8 @@ export function money(cents: number): string {
 }
 export const signedMoney = (cents: number): string => (cents > 0 ? `+${money(cents)}` : money(cents));
 
-export const int = (n: number): string => (n < 0 ? MINUS : '') + group(Math.abs(Math.round(n)));
-export const signedInt = (n: number): string => (n > 0 ? `+${int(n)}` : n === 0 ? '0' : int(n));
+export const int = (n: number): string => { const r = Math.round(n); return (r < 0 ? MINUS : '') + group(Math.abs(r)); };
+export const signedInt = (n: number): string => { const r = Math.round(n); return r > 0 ? `+${int(r)}` : int(r); };
 
 export function shares(n: number): string { return `${int(n)} ${Math.abs(n) === 1 ? 'share' : 'shares'}`; }
 

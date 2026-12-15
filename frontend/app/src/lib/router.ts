@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 export type Route = { page: string; id?: string; id2?: string; params?: Record<string, string>; n?: number };
 const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'lab', 'dividends', 'about', 'account'];
 export function parse(hash: string): Route {
-  const h = decodeURIComponent(hash.replace(/^#/, ''));
+  let h: string;
+  try { h = decodeURIComponent(hash.replace(/^#/, '')); } catch { return { page: 'notfound' }; }   // a hand-edited or cut-off link
   if (!h) return { page: 'week' };
   if (PAGES.includes(h)) return { page: h };
   if (h.startsWith('rankings--')) return { page: 'rankings', params: Object.fromEntries(h.slice(10).split('--').filter(Boolean).map((t) => { const i = t.indexOf('-'); return i < 0 ? [t, '1'] : [t.slice(0, i), t.slice(i + 1)]; })) };

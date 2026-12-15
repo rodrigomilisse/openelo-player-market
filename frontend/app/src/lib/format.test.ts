@@ -25,6 +25,8 @@ describe('integers', () => {
     expect(int(1891)).toBe('1,891');
     expect(signedInt(-14)).toBe('−14');
     expect(signedInt(51)).toBe('+51');
+    expect(int(-0.4)).toBe('0');   // rounds to zero, so no minus sign
+    expect(signedInt(-0.4)).toBe('0');
     expect(shares(1)).toBe('1 share');
     expect(shares(19)).toBe('19 shares');
   });
