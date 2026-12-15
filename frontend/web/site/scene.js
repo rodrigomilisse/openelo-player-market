@@ -79,6 +79,17 @@ const STIFFNESS = 2.4, DAMPING = 2.3, SWIPE = 0.14, PUSH = 3.2, RADIUS = 1.9, MA
 
 let world = null;   // one scene for the whole visit: pages re-target it instead of rebuilding it
 
+/* Two galaxies over the pitch, the camera pulling back as you scroll: the scene of Rankings, Leagues and How it works. */
+export const galaxyScene = () => ({
+  formations: [galaxyFormation(), galaxyFormation({ center: [0, 2, -8], radius: 12 }), fieldFormation()],
+  palette: ['#FFD66B', '#A9BBD0', '#7FA7D8'], shiftRight: 0.15,
+  keyframes: [
+    { at: 0, morph: 0, pos: [0, 7, 18], look: [0, 2, -4] },
+    { at: 0.5, morph: 1, pos: [6, 9, 16], look: [0, 1, -8] },
+    { at: 1, morph: 2, pos: [0, 10, 24], look: [0, 0, -14] },
+  ],
+});
+
 export function immersive(options) {
   rememberScene(options);
   if (!world) world = createWorld(options);

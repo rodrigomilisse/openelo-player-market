@@ -23,9 +23,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;0,800;0,900;1,800;1,900&family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="site.css">
 <style>
-  .prose { max-width: 70ch }
   .prose p { margin: 12px 0 0 }
-  .prose a { color: var(--elo) }
   .steps { list-style: none; counter-reset: step; margin: 22px 0 0; padding: 0; display: grid; gap: 22px; max-width: 76ch }
   .steps > li { counter-increment: step; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 16px }
   .steps > li::before { content: counter(step); font-family: var(--display); font-weight: 900; font-style: italic; font-size: 46px; line-height: 0.9; color: var(--elo) }
@@ -94,19 +92,11 @@
   <div data-shell="footer"></div>
 </div>
 <script type="module">
-  import { immersive, galaxyFormation, fieldFormation } from './scene.js';
+  import { immersive, galaxyScene } from './scene.js';
   import { getRankings, getPlayer } from './api.js';
   import { shell, field, number, signed, escape, playerUrl } from './site.js';
   shell();
-  immersive({
-    formations: [galaxyFormation(), galaxyFormation({ center: [0, 2, -8], radius: 12 }), fieldFormation()],
-    palette: ['#FFD66B', '#A9BBD0', '#7FA7D8'], shiftRight: 0.15,
-    keyframes: [
-      { at: 0, morph: 0, pos: [0, 7, 18], look: [0, 2, -4] },
-      { at: 0.5, morph: 1, pos: [6, 9, 16], look: [0, 1, -8] },
-      { at: 1, morph: 2, pos: [0, 10, 24], look: [0, 0, -14] },
-    ],
-  });
+  immersive(galaxyScene());
   const p = (await getPlayer('tiago-mendonca')) || (await getPlayer((await getRankings()).players[0].id));   // the worked example: the mock's featured player, or the top-rated one
   field('worked').innerHTML = p.parts.map((part, i) => `${i ? `<span class="op">${part.value < 0 ? '−' : '+'}</span>` : ''}<span class="${part.key === 'club' ? 'club' : part.value < 0 ? 'minus' : ''}">${number.format(Math.abs(part.value))}</span>`).join('')
     + `<span class="op">=</span><span class="total">${number.format(p.rating)}</span>`;

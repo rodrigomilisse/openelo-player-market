@@ -31,37 +31,20 @@
   .formula .t { color: var(--elo) }
   .explain p { color: var(--muted); max-width: 70ch }
   td small { display: block; color: var(--muted) }
-  dialog.full-sheet { width: min(760px, 100vw); height: 100vh; max-height: 100vh; margin: 0 0 0 auto; padding: 24px; border: 0; border-left: 1px solid var(--line); background: rgb(var(--pane-2)); color: var(--ink); overflow-y: auto }
-  dialog.full-sheet::backdrop { background: rgba(0, 0, 0, 0.55) }
-  td.bar { min-width: 140px }
-  .payout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px 32px; align-items: center }
-  .payout h2 { font-size: 26px }
-  .payout .big { font-family: var(--display); font-weight: 900; font-size: clamp(54px, 7vw, 96px); line-height: 0.9; color: var(--elo); font-variant-numeric: tabular-nums }
-  .payout .big small { font-family: var(--ui); font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 8px }
-  .payout p { margin: 8px 0 0; color: var(--muted) }
-  .payout .clock { font-family: var(--display); font-weight: 800; font-size: 28px; color: var(--ink); font-variant-numeric: tabular-nums }
-  .payout .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
   .whatif { display: grid; gap: 10px; margin-top: 14px }
   .whatif label { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; color: var(--muted); font-size: 15px }
   .whatif input[type=number] { width: 8.5em; text-align: right }
   .whatif input[type=range] { grid-column: 1 / -1; width: 100% }
   .whatif label.slide { grid-template-columns: minmax(0, 1fr) }
-  .whatif input[type=number], .list-controls input, .list-controls select { background: rgba(var(--well), 0.4); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; color: var(--ink); font: inherit }
-  .list-controls[hidden], .whatif [hidden] { display: none }
+  .whatif input[type=number] { background: rgba(var(--well), 0.4); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; color: var(--ink); font: inherit }
+  .whatif [hidden] { display: none }
   .whatif output { color: var(--ink); font-variant-numeric: tabular-nums }
-  .yield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px }
   .yield .frozen { opacity: 0.5; text-decoration: line-through; text-decoration-thickness: 2px }
   .yield .frozen, .yield .pred { font-size: clamp(30px, 4vw, 54px) }
   .yield .pred { color: var(--ink); text-decoration: underline dashed; text-decoration-thickness: 2px; text-underline-offset: 8px }
   .yield .pred .arrow { color: var(--muted); font-size: 0.6em; margin-right: 6px }
   .yield-label { margin: 4px 0 0; color: var(--muted) }
   .whatif-note { min-height: 1.4em; color: var(--elo); font-weight: 600 }
-  .nw-big { font-family: var(--display); font-weight: 900; font-size: clamp(60px, 8vw, 110px); line-height: 0.95; font-variant-numeric: tabular-nums }
-  .nw-big small { font-family: var(--ui); font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 8px }
-  @media (max-width: 760px) { .payout { grid-template-columns: 1fr } }
-  .pf-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(var(--well), 0.35); align-self: center }
-  .pf-tabs a { padding: 5px 14px; border-radius: 999px; color: var(--muted); font-weight: 600; text-decoration: none }
-  .pf-tabs a[aria-current=page] { color: var(--ink); background: rgba(var(--well), 0.7) }
   .slides { display: grid; gap: 14px; margin: 12px 0 }
   .slides.main .slide-h { color: var(--ink); font-weight: 600 }
   .slide { display: grid; gap: 6px }

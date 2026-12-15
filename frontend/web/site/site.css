@@ -340,3 +340,21 @@ number-flow { font-variant-numeric: tabular-nums }
 .nw-big .live { padding: 0 10px; margin: 0 -10px }
 .nw-big .live .tick { font-size: 0.22em; margin-top: 0.9em }
 .payout .big .live .tick { font-size: 0.3em }
+
+/* The next-payout card and the yield line, on Portfolio and the Lab */
+.payout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px 32px; align-items: center }
+.payout h2 { font-size: 26px }
+.payout .big { font-family: var(--display); font-weight: 900; font-size: clamp(54px, 7vw, 96px); line-height: 0.9; color: var(--elo); font-variant-numeric: tabular-nums }
+.payout .big small { font-family: var(--ui); font-size: 16px; font-weight: 500; color: var(--muted); margin-left: 8px }
+.payout p { margin: 8px 0 0; color: var(--muted) }
+.payout .clock { font-family: var(--display); font-weight: 800; font-size: 28px; color: var(--ink); font-variant-numeric: tabular-nums }
+.payout .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
+.yield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px }
+@media (max-width: 760px) { .payout { grid-template-columns: 1fr } }
+
+/* Long-form text: How it works, and the legal pages (About, Privacy, Terms) */
+.prose { max-width: 70ch }
+.prose a { color: var(--elo) }
+.legal h2 { font-size: clamp(28px, 3vw, 40px); margin-top: 36px }
+.legal p, .legal li { color: var(--muted) }
+.legal strong { color: var(--ink) }

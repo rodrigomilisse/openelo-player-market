@@ -84,20 +84,12 @@
   <div data-shell="footer"></div>
 </div>
 <script type="module">
-  import { immersive, galaxyFormation, fieldFormation } from './scene.js';
+  import { immersive, galaxyScene } from './scene.js';
   import { getRankings, getClubs, getLeagues, getMarket, wallet, supportsInactive } from './api.js';
   import { shell, field, number, signed, direction, escape, playerUrl, clubUrl, param, textTabs, crest } from './site.js';
   import { cr, signedCr, spark } from './market-ui.js';
   shell();
-  immersive({
-    formations: [galaxyFormation(), galaxyFormation({ center: [0, 2, -8], radius: 12 }), fieldFormation()],
-    palette: ['#FFD66B', '#A9BBD0', '#7FA7D8'], shiftRight: 0.15,
-    keyframes: [
-      { at: 0, morph: 0, pos: [0, 7, 18], look: [0, 2, -4] },
-      { at: 0.5, morph: 1, pos: [6, 9, 16], look: [0, 1, -8] },
-      { at: 1, morph: 2, pos: [0, 10, 24], look: [0, 0, -14] },
-    ],
-  });
+  immersive(galaxyScene());
 
   const [ranked, clubsRaw, { leagues }, market] = await Promise.all([getRankings(), getClubs(), getLeagues(), getMarket()]);
   const priced = new Map(market.players.map((m) => [m.id, m]));
