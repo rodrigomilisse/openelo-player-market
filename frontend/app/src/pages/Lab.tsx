@@ -4,13 +4,12 @@ import { Live } from '../components/Live';
 import { Slide } from '../components/Slide';
 import { Segmented } from '../components/ui';
 import { getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
-import { credits, int, toCents } from '../lib/format';
+import { credits, int, pct, toCents } from '../lib/format';
 import { href } from '../lib/router';
 import { useWallet } from '../lib/store';
 import { Countdown } from './Portfolio';
 import { MAX_SHIFT, SELECTION, STAT_MAX, ghostRating, scaleStats, statShift, weightRule } from '@mock';
 
-const pct = (x: number, d = 3) => `${(x * 100).toFixed(d)}%`;
 const signed = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
 type Stat = { g: number; a: number; nt: number };
 const ZERO: Stat = { g: 0, a: 0, nt: 0 };

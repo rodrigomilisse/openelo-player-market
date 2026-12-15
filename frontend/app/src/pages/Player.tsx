@@ -4,7 +4,7 @@ import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Badge, Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
 import { getBook, getPlayer, getPool, getQuote, marketIsReal, marketOf, refreshData } from '../lib/data';
-import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money } from '../lib/format';
+import { credits, day, dayYear, int, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { PlayerLab } from './PlayerLab';
 import { href } from '../lib/router';
@@ -17,7 +17,6 @@ export function useLivePrice(base: number) {
   return p;
 }
 
-const signedPart = (v: number) => (v > 0 ? `+${int(v)}` : v < 0 ? `${MINUS}${int(-v)}` : '0');
 
 function Waterfall({ parts, rating }: { parts: any[]; rating: number }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -33,7 +32,7 @@ function Waterfall({ parts, rating }: { parts: any[]; rating: number }) {
             <button type="button" className="r" aria-expanded={open === p.key} onClick={() => setOpen(open === p.key ? null : p.key)}>
               <span className="n">{p.label}</span>
               <span className="track">{(i === 0 || v !== 0) && <i style={{ left: `${sx(Math.min(a, b))}%`, width: `${Math.max(0.6, Math.abs(sx(b) - sx(a)))}%`, background: i === 0 ? 'var(--well)' : v > 0 ? 'var(--rating)' : 'var(--down)', opacity: i === 0 ? 1 : 0.85 }} />}</span>
-              <span className="v">{i === 0 ? int(v) : signedPart(v)}</span>
+              <span className="v">{i === 0 ? int(v) : signedInt(v)}</span>
             </button>
             {open === p.key && <p className="explain">{p.explain}</p>}
           </div>

@@ -4,7 +4,7 @@ import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, Segmented, Sheet, useToast } from '../components/ui';
 import { getMarket, getPool, getProjection, marketOf } from '../lib/data';
-import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
+import { credits, day, int, money, pct, shares as fmtShares, signedMoney, stamp, toCents } from '../lib/format';
 import { href, navigate } from '../lib/router';
 import { cancelOrder, checkOrders, useWallet, type Wallet } from '../lib/store';
 
@@ -42,7 +42,6 @@ const RANGES = [{ value: '1d', label: '1D' }, { value: '1w', label: '1W' }, { va
 
 const INTRO_KEY = 'openelo-market-intro';
 const seenIntro = () => { try { return !!localStorage.getItem(INTRO_KEY); } catch { return false; } };
-const pct = (x: number, d = 3) => `${(x * 100).toFixed(d)}%`;
 
 export function Portfolio() {
   const real = useWallet(); const demo = isDemo(); const w = useMemo(() => (demo ? demoWallet() : real), [demo, real]); const toast = useToast();
