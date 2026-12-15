@@ -14,10 +14,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.openelo.market.common.Id;
@@ -61,8 +63,11 @@ public class AccountService {
 
 	private final String decoyHash = encoder.encode("not-a-real-password");
 
-	// email -> {failures, lockedUntil epoch ms}; in memory, which is enough for a single instance
+	// email -> {failures, lockedUntil, lastFailure} in epoch ms; in memory, which is enough for a single instance.
+	// Failures older than LOCKOUT are forgotten, so the map can't grow without end.
 	private final Map<String, long[]> failures = new ConcurrentHashMap<>();
+
+	private static final int FORGET_ABOVE = 10_000;
 
 	AccountService(JdbcClient jdbc, SignUp signUp, BankService bank, com.openelo.market.mail.Mailer mailer,
 			@Value("${openelo.play.start-credits:1000}") long playStartCredits) {
@@ -73,7 +78,11 @@ public class AccountService {
 		this.playStartCredits = playStartCredits;
 	}
 
-	/** Creates the account. With linkUserId the anonymous play account keeps its credits and shares. */
+	/**
+	 * Creates the account. With linkUserId the anonymous play account keeps its credits and shares. One transaction,
+	 * so a failed sign-up (the same email at the same moment) leaves no half-made play account behind.
+	 */
+	@Transactional
 	public Opened signUp(String rawEmail, String password, UUID linkUserId) {
 		String email = normalise(rawEmail);
 		if (password == null || password.length() < 10 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
@@ -99,8 +108,12 @@ public class AccountService {
 			userId = created.value();
 			bank.deposit(created, Math.multiplyExact(playStartCredits, Quoter.CREDIT_UNIT));
 		}
-		jdbc.sql("INSERT INTO credentials (user_id, email, password_hash, created_at) VALUES (:u, :e, :h, now())")
-				.param("u", userId).param("e", email).param("h", encoder.encode(password)).update();
+		try {
+			jdbc.sql("INSERT INTO credentials (user_id, email, password_hash, created_at) VALUES (:u, :e, :h, now())")
+					.param("u", userId).param("e", email).param("h", encoder.encode(password)).update();
+		} catch (DuplicateKeyException e) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "That email already has an account. Sign in instead.");
+		}
 		mailer.send(email, "Your OpenElo account", """
 				Your OpenElo account is ready.
 
@@ -124,12 +137,20 @@ public class AccountService {
 		boolean ok = encoder.matches(password == null ? "" : password, row.map(r -> (String) r[1]).orElse(decoyHash))
 				&& row.isPresent();
 		if (!ok) {
-			long[] s = failures.computeIfAbsent(email, k -> new long[2]);
+			long now = System.currentTimeMillis();
+			if (failures.size() > FORGET_ABOVE) {
+				failures.values().removeIf(f -> f[1] < now && f[2] < now - LOCKOUT.toMillis());
+			}
+			long[] s = failures.computeIfAbsent(email, k -> new long[3]);
 			synchronized (s) {
+				if (s[2] < now - LOCKOUT.toMillis()) {
+					s[0] = 0; // the last failure was long ago: start counting again
+				}
+				s[2] = now;
 				s[0]++;
 				if (s[0] >= MAX_FAILS) {
 					s[0] = 0;
-					s[1] = System.currentTimeMillis() + LOCKOUT.toMillis();
+					s[1] = now + LOCKOUT.toMillis();
 				}
 			}
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password.");

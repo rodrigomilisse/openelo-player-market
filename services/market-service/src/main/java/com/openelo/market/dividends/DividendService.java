@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -65,6 +66,8 @@ public class DividendService {
 
 	private final TransactionTemplate tx;
 
+	private final Clock clock;
+
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
 	private final String ratingsUrl;
@@ -74,7 +77,7 @@ public class DividendService {
 	private final double scale;
 
 	DividendService(JdbcClient jdbc, Ledger ledger, Platform platform, MarketTransactionRepository transactions,
-			TransactionTemplate tx, @Value("${openelo.ratings.url:http://rating-api:8082}") String ratingsUrl,
+			TransactionTemplate tx, Clock clock, @Value("${openelo.ratings.url:http://rating-api:8082}") String ratingsUrl,
 			@Value("${openelo.dividends.daily-rate:0.0035}") double dailyRate,
 			@Value("${openelo.dividends.rating-scale:96}") double scale) {
 		this.jdbc = jdbc;
@@ -82,16 +85,18 @@ public class DividendService {
 		this.platform = platform;
 		this.transactions = transactions;
 		this.tx = tx;
+		this.clock = clock;
 		this.ratingsUrl = ratingsUrl;
 		this.dailyRate = dailyRate;
 		this.scale = scale;
 	}
 
-	public static LocalDate today() {
-		return LocalDate.now(ZoneOffset.UTC);
+	// The service's clock, so the manual dev clock (openelo.clock.mode=manual) moves the payout day as well
+	public LocalDate today() {
+		return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
 	}
 
-	public static Instant nextPayoutAt() {
+	public Instant nextPayoutAt() {
 		return today().plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
 	}
 
@@ -102,10 +107,11 @@ public class DividendService {
 	/** Checked every hour: the first check after 00:00 UTC pays the day, a restart catches up. */
 	@Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1H")
 	void payToday() {
+		LocalDate day = today();
 		try {
-			runFor(today());
+			runFor(day);
 		} catch (RuntimeException e) {
-			LOG.warn("Dividend run for {} failed, will retry: {}", today(), e.toString());
+			LOG.warn("Dividend run for {} failed, will retry: {}", day, e.toString());
 		}
 	}
 
@@ -115,7 +121,7 @@ public class DividendService {
 			return false;
 		}
 		Plan plan = plan();
-		Instant now = Instant.now();
+		Instant now = clock.instant();
 		tx.executeWithoutResult(status -> {
 			long paid = plan.amounts().values().stream().mapToLong(Long::longValue).sum();
 			jdbc.sql("""

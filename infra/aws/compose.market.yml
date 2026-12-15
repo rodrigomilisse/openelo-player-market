@@ -14,5 +14,6 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       OPENELO_CORS_ORIGINS: ${OPENELO_CORS_ORIGINS:-}
       OPENELO_CLOCK_MODE: system
+      OPENELO_BANK_ENABLED: "false"          # no deposit or withdraw endpoints: credits come only from sign-up
       JAVA_TOOL_OPTIONS: -Xmx256m -Xss512k
     mem_limit: 420m

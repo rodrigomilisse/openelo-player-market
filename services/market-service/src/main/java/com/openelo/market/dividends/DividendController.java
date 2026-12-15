@@ -48,7 +48,7 @@ class DividendController {
 			out.put("payout", null); // ratings unreachable: the pool numbers still stand
 			out.put("totalWeight", null);
 		}
-		out.put("nextPayoutAt", DividendService.nextPayoutAt());
+		out.put("nextPayoutAt", dividends.nextPayoutAt());
 		var last = jdbc.sql("SELECT day, payout, paid, holders, total_weight FROM dividend_runs ORDER BY day DESC LIMIT 1")
 				.query((rs, i) -> {
 					Map<String, Object> m = new LinkedHashMap<>();
@@ -119,7 +119,7 @@ class DividendController {
 		out.put("next", projected ? nextTotal : null);
 		out.put("nextByPlayer", next);
 		out.put("weight", projected ? myWeight : null);
-		out.put("nextPayoutAt", DividendService.nextPayoutAt());
+		out.put("nextPayoutAt", dividends.nextPayoutAt());
 		out.put("payouts", payouts);
 		return out;
 	}
