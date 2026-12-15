@@ -365,6 +365,9 @@ const round2 = (v) => Math.round(v * 100) / 100;
 let live = null;
 export const setLivePool = (v) => { live = v; };
 const weightOf = (rating) => live ? 2 ** (rating / live.scale) : 10 ** ((rating - 2000) / 400);
+/* The weight formula, for the pages that explain it: the market's own (2^(rating/scale)) when the pool is live,
+   the simulated one otherwise. A player rated `divisor` points higher pays `base` times as much per share. */
+export const weightRule = () => (live ? { base: 2, divisor: live.scale, times: 'twice' } : { base: 10, divisor: 400, times: 'ten times' });
 const totalHeld = (mine) => (live ? Math.max(live.totalWeight - live.myWeight, 0) + mine : held().totalWeight + mine) || 1;
 
 let heldCache = null;

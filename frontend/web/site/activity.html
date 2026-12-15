@@ -37,6 +37,7 @@
     <section class="mhead" aria-labelledby="ac-title">
       <div><h1 id="ac-title">Activity</h1><p class="lede">Every trade and payout on your practice account, newest first.</p></div>
       <button class="button" type="button" data-field="reset">Reset practice account</button>
+      <p class="lede" data-field="signed-in" hidden>Signed in: to start a fresh practice account, <a href="account.html">sign out</a>.</p>
     </section>
     <section class="glass-panel" aria-label="Activity"><div data-field="list"></div></section>
   </main>
@@ -44,13 +45,15 @@
 </div>
 <script type="module">
   import { shell, field, escape, number } from './site.js';
-  import { wallet, resetPractice } from './api.js';
+  import { wallet, resetPractice, getAuth } from './api.js';
   import { boxScene, cr, signedCr, tone, tradeUrl } from './market-ui.js';
   shell();
   const what = (h) => h.kind === 'dividend' ? `Dividend from ${h.rows.length} player${h.rows.length === 1 ? '' : 's'}`
     : `${h.kind === 'buy' || h.side === 'buy' ? 'Bought' : 'Sold'} ${number.format(h.shares)} shares of <a href="${tradeUrl(h.id)}">${escape(h.name || h.id)}</a>`;
   const draw = () => {
     boxScene();
+    const signedIn = getAuth().signedIn;   // a signed-in account isn't reset here: signing out starts a fresh one
+    field('reset').hidden = signedIn; field('signed-in').hidden = !signedIn;
     const list = wallet().history;
     field('list').innerHTML = list.length ? `<ol class="rows act">${list.map((h) => `<li class="mover"><span>${what(h)}<small>${new Date(h.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</small></span>
       <span class="e ${tone(h.credits)}">${signedCr(h.credits)}</span></li>`).join('')}</ol>`

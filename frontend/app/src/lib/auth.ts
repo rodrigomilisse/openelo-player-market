@@ -14,7 +14,7 @@ const emit = () => subs.forEach((f) => f());
 export const useSession = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => session);
 
 /* The messages, keyed by the backend's status. */
-export const WORDS = { 0: 'Something went wrong. Try again in a moment.', 401: 'Wrong email or password.', 409: 'That email already has an account. Sign in instead.', 422: 'Use a real email and a password of at least 10 characters.' } as const;
+export const WORDS = { 0: 'Something went wrong. Try again in a moment.', 401: 'Wrong email or password.', 409: 'That email already has an account. Sign in instead.', 422: 'Use a real email and a password of at least 10 characters.', 429: 'Too many tries. Wait a few minutes and try again.' } as const;
 export type Fail = keyof typeof WORDS;
 
 async function run(f: () => Promise<unknown>): Promise<Fail | null> {

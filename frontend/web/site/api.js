@@ -292,8 +292,10 @@ export function wallet() {
 }
 function saveWallet(w) { try { localStorage.setItem(WALLET_KEY, JSON.stringify(w)); } catch { /* storage blocked: it lasts this visit */ } }
 
-/* Start again with 1,000 practice credits and no players (keeps the watchlist). */
+/* Start again with 1,000 practice credits and no players (keeps the watchlist). Not for a signed-in account:
+   its session would bring the old account back on the next visit, so the pages offer Sign out instead. */
 export async function resetPractice() {
+  if (marketLive && session.signedIn) throw Object.assign(new Error('Sign out to start a fresh practice account.'), { status: 409 });
   if (marketLive) {
     const watch = account.watch;
     userId = await newPlayUser();

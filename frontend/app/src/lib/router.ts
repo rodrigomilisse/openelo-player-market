@@ -1,5 +1,6 @@
 // Routes live in a plain #name (letters, digits, hyphens) so links survive inside a claude.ai artifact:
-// #week, #rankings, #watching, #portfolio, #lab (what-if payouts; #dividends opens it too), #about, #player-<id>, #club-<id>, #compare-<a>--<b>.
+// #week, #rankings(--view), #watching, #leagues, #portfolio, #lab (what-if payouts; #dividends opens it too), #about, #account,
+// #player-<id>, #club-<id>, #compare-<a>--<b>.
 import { useEffect, useState } from 'react';
 export type Route = { page: string; id?: string; id2?: string; params?: Record<string, string>; n?: number };
 const PAGES = ['week', 'rankings', 'watching', 'leagues', 'portfolio', 'lab', 'dividends', 'about', 'account'];

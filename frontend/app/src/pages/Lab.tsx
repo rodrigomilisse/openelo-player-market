@@ -8,7 +8,7 @@ import { credits, int, toCents } from '../lib/format';
 import { href } from '../lib/router';
 import { useWallet } from '../lib/store';
 import { Countdown } from './Portfolio';
-import { MAX_SHIFT, SELECTION, STAT_MAX, ghostRating, scaleStats, statShift } from '@mock';
+import { MAX_SHIFT, SELECTION, STAT_MAX, ghostRating, scaleStats, statShift, weightRule } from '@mock';
 
 const pct = (x: number, d = 3) => `${(x * 100).toFixed(d)}%`;
 const signed = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
@@ -38,6 +38,7 @@ const PRESETS: Record<string, { label: string; club: number; sel: string; g: num
    your payout. Nothing here touches the account. */
 export function Lab() {
   const real = useWallet(); const demo = isDemo(); const w = useMemo(() => (demo ? demoWallet() : real), [demo, real]);
+  const rule = weightRule();   // with the market backend, the formula it actually pays by
   const base = useMemo(() => { const p = getPool(); return { balance: p.balance as number, drain: p.drain as number, shift: 0 }; }, []);
   const [params, setParams] = useState<Required<PayoutParams>>(base);
   const [avg, setAvg] = useState<Stat>(ZERO);
@@ -166,10 +167,10 @@ export function Lab() {
       <section className="panel" aria-labelledby="how-t">
         <h2 id="how-t">How your slice is worked out</h2>
         <dl className="formula">
-          <div><dt>A player’s weight</dt><dd>10 to the power of his rating ÷ 400</dd></div>
+          <div><dt>A player’s weight</dt><dd>{rule.base} to the power of his rating ÷ {int(rule.divisor)}</dd></div>
           <div><dt>Your payout</dt><dd>today’s payout × your weight ÷ all the weight held</dd></div>
         </dl>
-        <p className="small muted">A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn’t matter, only his rating and how much weight everyone else holds.</p>
+        <p className="small muted">A player rated {int(rule.divisor)} points higher pays {rule.times} as much per share. What you paid for the share doesn’t matter, only his rating and how much weight everyone else holds.</p>
       </section>
     </div>
   );

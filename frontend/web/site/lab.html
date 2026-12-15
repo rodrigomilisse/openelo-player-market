@@ -174,8 +174,8 @@
 
     <section class="glass-panel explain" aria-labelledby="how-title">
       <h2 id="how-title">How your slice is worked out</h2>
-      <p class="formula">his weight = 10<sup>rating ÷ 400</sup> &nbsp;·&nbsp; your payout = <span class="t">today's payout × your weight ÷ all weight held</span></p>
-      <p>A player rated 400 points higher pays ten times as much per share. What you paid for the share doesn't matter, only his rating, and how much weight everyone else holds. When more fans buy, each share's slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
+      <p class="formula">his weight = <span data-field="w-base">10</span><sup>rating ÷ <span data-field="w-div">400</span></sup> &nbsp;·&nbsp; your payout = <span class="t">today's payout × your weight ÷ all weight held</span></p>
+      <p>A player rated <span data-field="w-div">400</span> points higher pays <span data-field="w-times">ten times</span> as much per share. What you paid for the share doesn't matter, only his rating, and how much weight everyone else holds. When more fans buy, each share's slice gets a little thinner; when ratings across the market fall, a share in a player who held his rating is worth relatively more.</p>
     </section>
   </main>
   <div data-shell="footer"></div>
@@ -184,9 +184,12 @@
   import { shell, field, escape, number } from './site.js';
   import { getPool, getProjection } from './api.js';
   import { boxScene, portfolio, cr, countdown, isDemo, roll, tradeUrl } from './market-ui.js';
-  import { statShift, ghostRating, scaleStats, SELECTION, MAX_SHIFT, STAT_MAX } from './mock.js';
+  import { statShift, ghostRating, scaleStats, weightRule, SELECTION, MAX_SHIFT, STAT_MAX } from './mock.js';
   shell();
   const pool = await getPool();
+  const rule = weightRule();   // with the market backend, the formula it actually pays by
+  const setText = (name, v) => document.querySelectorAll(`[data-field="${name}"]`).forEach((el) => { el.textContent = v; });
+  setText('w-base', rule.base); setText('w-div', number.format(rule.divisor)); setText('w-times', rule.times);
   const defaults = { balance: pool.balance, drain: pool.drain, shift: 0 };
   const param = (name) => document.querySelector(`[data-param="${name}"]`);
   const bal = param('balance'); bal.max = Math.max(500000, defaults.balance * 4); bal.step = Math.max(1, Math.round(defaults.balance / 100));

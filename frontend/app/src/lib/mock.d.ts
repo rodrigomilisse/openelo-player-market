@@ -12,6 +12,8 @@ export function book(id: string): any;
 export function quote(id: string, side: 'buy' | 'sell', amount: number): any;
 export interface PayoutParams { balance?: number; drain?: number; shift?: number }
 export function pool(extraWeight?: number, o?: PayoutParams): any;
+/** The weight formula paid by: base^(rating ÷ divisor); `times` is base in words. */
+export function weightRule(): { base: number; divisor: number; times: string };
 export function projection(positions: Record<string, { shares: number; shift?: number; ghost?: { name: string; rating: number } }>, o?: PayoutParams): any;
 export const GOAL_PTS: number, ASSIST_PTS: number, NT_PTS: number;
 export const SELECTION: Record<string, number | null>;

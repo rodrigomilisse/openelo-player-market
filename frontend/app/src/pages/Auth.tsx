@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Segmented, useToast } from '../components/ui';
 import { WaitlistCard } from '../components/Waitlist';
-import { signIn, signOut, signUpAccount, useSession, WORDS } from '../lib/auth';
+import { authAvailable, signIn, signOut, signUpAccount, useSession, WORDS } from '../lib/auth';
 
 /* Account, as on the deployed site: optional, email and password, one form with two modes. */
 export function Account() {
@@ -22,7 +22,11 @@ export function Account() {
     <div className="page narrow auth">
       <div><h1>Account</h1>
         <p className="muted" style={{ marginTop: 6 }}>You don’t need one. Without it your practice account stays in this browser. With it you can sign in on any device and keep your credits, players and orders.</p></div>
-      {session ? (
+      {!authAvailable ? (
+        <section className="panel" aria-label="Account">
+          <p>Accounts need the market, which isn’t connected in this preview. Your practice credits live in this browser.</p>
+        </section>
+      ) : session ? (
         <section className="panel" aria-label="Signed in" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <p>Signed in as <b>{session.email}</b>.</p>
           <p className="small muted">Your practice account is tied to this email. Sign out and this browser starts a new practice account; sign back in to return to this one.</p>
@@ -37,10 +41,9 @@ export function Account() {
             <span className="af-in"><input id="ac-pw" name="password" type={show ? 'text' : 'password'} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} /><button type="button" className="link small" aria-pressed={show} onClick={() => setShow((v) => !v)}>{show ? 'Hide' : 'Show'}</button></span></div>
           {msg && <p className="err small" role="alert">{msg}</p>}
           <button type="submit" className="btn primary press" disabled={busy}>{busy ? (mode === 'up' ? 'Creating your account…' : 'Signing in…') : mode === 'up' ? 'Create account' : 'Sign in'}</button>
-          <p className="tiny faint">Preview: accounts are kept in this browser and passwords only as a hash. On the deployed site they live on the market service.</p>
         </form>
       )}
-      <WaitlistCard />
+      {authAvailable && <WaitlistCard />}
     </div>
   );
 }

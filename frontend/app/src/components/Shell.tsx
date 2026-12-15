@@ -4,7 +4,7 @@ import { search } from '../lib/data';
 import { int } from '../lib/format';
 import { href, type Route } from '../lib/router';
 import { reset, useWallet } from '../lib/store';
-import { useSession } from '../lib/auth';
+import { authAvailable, useSession } from '../lib/auth';
 import { Live } from './Live';
 import { useToast } from './ui';
 
@@ -30,14 +30,15 @@ const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
 const MORE: [string, string][] = [[href.account, 'Account'], [href.about, 'How it works and about']];
 
 function MoreMenu({ onClose, inSheet = false }: { onClose: () => void; inSheet?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null); const toast = useToast();
+  const ref = useRef<HTMLDivElement>(null); const toast = useToast(); const session = useSession();
   useEffect(() => { ref.current?.querySelector<HTMLElement>('a,button')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); const c = (e: MouseEvent) => { const t = e.target as Element; if (!ref.current?.contains(t) && !t.closest?.('[data-more-toggle]')) onClose(); }; addEventListener('keydown', k); if (!inSheet) setTimeout(() => addEventListener('click', c)); return () => { removeEventListener('keydown', k); removeEventListener('click', c); }; }, [onClose, inSheet]);
   return (
     <div ref={ref} className={inSheet ? 'menu-list' : 'menu'} role="menu">
       {MORE.map(([h, l]) => <a key={h} href={h} role="menuitem" onClick={onClose}>{l}</a>)}
       <a href={href.about} role="menuitem" onClick={() => { onClose(); setTimeout(() => document.getElementById('terms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200); }}>Terms and privacy</a>
-      <hr />
-      <button type="button" role="menuitem" onClick={() => { reset().then(() => toast('Play credits reset to 1,000.00. Holdings and orders cleared.')); onClose(); }}>Reset play credits</button>
+      {/* a signed-in account can't be reset: signing out (Account) starts a fresh practice account */}
+      {!session && <><hr />
+      <button type="button" role="menuitem" onClick={() => { reset().then(() => toast('Play credits reset to 1,000.00. Holdings and orders cleared.')); onClose(); }}>Reset play credits</button></>}
     </div>
   );
 }
@@ -55,7 +56,7 @@ export function TopBar({ route, onSearch }: { route: Route; onSearch: () => void
         <button type="button" className="searchbtn" onClick={onSearch}><Svg d={Icon.search} />Search players and clubs<kbd>{'⌘'}K</kbd></button>
         <button type="button" className="iconbtn hide-desk" aria-label="Search players and clubs" onClick={onSearch}><Svg d={Icon.search} /></button>
         <span className="bal"><Coin size={16} />Play credits <b><Live value={w.cents / 100} /></b></span>
-        <a className="acct-link" href={href.account} aria-current={route.page === 'account' ? 'page' : undefined} title={session ? `Signed in as ${session.email}` : 'Sign in or create an account'}>{session ? session.email.split('@')[0] : 'Sign in'}</a>
+        {authAvailable && <a className="acct-link" href={href.account} aria-current={route.page === 'account' ? 'page' : undefined} title={session ? `Signed in as ${session.email}` : 'Sign in or create an account'}>{session ? session.email.split('@')[0] : 'Sign in'}</a>}
         <span className="more-wrap rel"><button type="button" className="iconbtn" data-more-toggle aria-label="Menu" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)}><Svg d={Icon.menu} /></button>{more && <MoreMenu onClose={() => setMore(false)} />}</span>
       </div>
     </header>
