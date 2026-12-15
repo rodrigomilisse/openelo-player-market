@@ -13,16 +13,20 @@ It has the features of the stadium site (branch `claude/one-app-navigation`), in
 | `#player-<id>` | The player (rating, breakdown, season against his club, what moved him, if he moved, neighbours) and the share (live price, chart with new-share ceiling, buy or sell now or at my price, list unsold shares at my price, hold to confirm, your shares, order book, what you're paid on); Watch, Compare, Share |
 | `#club-<id>` | Club rating and ranks, season, results, who carries the team |
 | `#compare-<a>--<b>` | Two players part by part, both seasons |
-| `#portfolio`, `#dividends` | One page, no tabs: first-visit "How the market works"; next payout (countdown, one-match range, your share of all rating weight, Simulate the next payout, How it’s worked out); total, credits, shares worth, price gain, dividends received; your players (shares, paid, price now, worth, gain, dividends so far, next payout); open orders with cancel; Dividends (pool balance, daily drain, today’s payout, your part; the weight formula; next payout player by player with weight share, one-match range bar and total; payouts received); recent activity. `#dividends` opens it at the dividends section |
-| `#account` | Optional email-and-password account, as on the deployed site: create one (keeps your practice credits and players), sign in, sign out (starts a fresh practice account). Preview: kept in this browser, passwords only as a hash |
+| `#portfolio` | Net worth line with time ranges, your players (shares, paid, price now, worth, gain, dividends so far), payout and payouts received, open orders with cancel, recent activity; first-visit "How the market works" at the bottom |
+| `#lab`, `#dividends` | What-if payouts: all-players and per-player rating sliders, the player lab (goals, assists, national minutes, club), a ghost player you don't hold, the pool, and how your slice is worked out (the market's own weight formula when the backend is connected). `#dividends` opens it too |
+| `#account` | Optional email-and-password account on market-service: create one (keeps your practice credits and players), sign in, sign out (starts a fresh practice account); the real-money launch list. Without the market backend the page says accounts need it |
 | `#about` | How it works, the market, questions, about, draft terms and privacy |
 
-Shell: a Back button on player, club and compare pages; the logo always returns to This week; one navigation (This week, Rankings, Portfolio, More), Cmd/Ctrl+K search for players and clubs, theme
-(follows the device, or dark or light grey), play balance, waitlist in the footer (browser only), bottom tabs on phones.
+Shell: a Back button on player, club and compare pages; the logo always returns to This week; one navigation (This week, Rankings, Portfolio, Lab)
+and a top-right menu (Account, How it works and about, Terms and privacy, Reset play credits when not signed in), Cmd/Ctrl+K search for players
+and clubs, play balance, bottom tabs on phones. Dark only (the theme switch was removed); the real-money waitlist opens once as a popup on
+Portfolio after the first player is bought, and lives on Account.
 
-**Mock only.** It reads the fictional world in `../web/site/mock.js`; the play wallet (ported from the site's
-`api.js`, amounts in integer hundredths) lives in `localStorage`. Every page says so; `index.html` is noindex.
-It is not deployed; the preview is a private claude.ai artifact.
+**Data.** It reads everything through the site's `../web/site/api.js` (aliased `@api`): with `config.js` pointing at
+rating-service and market-service it shows real ratings and runs the play market on the server; otherwise it falls back
+to the fictional world in `../web/site/mock.js` with the play wallet in `localStorage`. Every page labels mock data;
+`index.html` is noindex. The preview is a private claude.ai artifact.
 
 ```bash
 npm install
@@ -51,10 +55,10 @@ These override anything else in this folder, the plan or a skill.
 | Path | What it is |
 |---|---|
 | `src/styles.css` | Tokens for dark (default) and light, the glass finish (`data-surface="glass"`) |
-| `src/lib/data.ts` | The only data access (mock today, the read API later) |
+| `src/lib/data.ts` | The only data access: loads each route's data through `@api` before the page shows |
 | `src/lib/format.ts` | Money in whole hundredths, integer formatting, real minus sign, UTC dates |
-| `src/lib/wallet.ts` | Play-money wallet in `localStorage` |
+| `src/lib/store.ts` | The play account (market-service's, or the browser's without a backend) in whole hundredths |
+| `src/lib/auth.ts` | Optional email sign-in, through `@api` |
 | `src/components/` | Chart (scrub drives the headline figures), ticket with hold to confirm, order book, search palette (Cmd/Ctrl+K), phone sheet |
 
-Not yet built (plan phases 2 to 5): router, Rankings, Portfolio, This week, TanStack Query, MSW,
-OpenAPI types, shadcn/Base UI primitives. The nav items say so when pressed.
+Not yet built: TanStack Query, MSW, OpenAPI types, shadcn/Base UI primitives (ADR `0019-web-frontend.md`).
