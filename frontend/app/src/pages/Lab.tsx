@@ -1,60 +1,76 @@
 import { useMemo, useState } from 'react';
 import { demoWallet, isDemo } from '../lib/demo';
 import { Live } from '../components/Live';
+import { Slide } from '../components/Slide';
+import { Segmented } from '../components/ui';
 import { getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
 import { credits, int, toCents } from '../lib/format';
 import { href } from '../lib/router';
 import { useWallet } from '../lib/store';
 import { Countdown } from './Portfolio';
-import { SELECTION, ghostRating, statShift } from '@mock';
+import { MAX_SHIFT, SELECTION, STAT_MAX, ghostRating, scaleStats, statShift } from '@mock';
 
 const pct = (x: number, d = 3) => `${(x * 100).toFixed(d)}%`;
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
+const signed = (v: number, d = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
 type Stat = { g: number; a: number; nt: number };
 const ZERO: Stat = { g: 0, a: 0, nt: 0 };
 
-/* Three small number inputs: goals and assists per 90 (a change against now) and national-team minutes (points of his nation's matches). */
-function Stats({ v, onChange, id, absolute }: { v: Stat; onChange: (s: Stat) => void; id: string; absolute?: boolean }) {
-  const set = (k: keyof Stat) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...v, [k]: Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : 0 });
+/* The three stat sliders for a change from today: goals and assists per 90, national-team minutes. */
+function StatSliders({ v, onChange }: { v: Stat; onChange: (s: Stat) => void }) {
   return (
-    <div className="stat-in">
-      <label>{absolute ? 'Goals per 90' : 'Goals per 90, change'}<input id={`${id}-g`} type="number" step={0.05} min={absolute ? 0 : -1} max={2} inputMode="decimal" value={v.g} onChange={set('g')} /></label>
-      <label>{absolute ? 'Assists per 90' : 'Assists per 90, change'}<input id={`${id}-a`} type="number" step={0.05} min={absolute ? 0 : -1} max={2} inputMode="decimal" value={v.a} onChange={set('a')} /></label>
-      <label>{absolute ? 'National-team minutes, %' : 'National-team minutes, change in %'}<input id={`${id}-nt`} type="number" step={5} min={absolute ? 0 : -100} max={100} inputMode="numeric" value={v.nt} onChange={set('nt')} /></label>
+    <div className="slides">
+      <Slide label="Goals per 90" value={v.g} min={-STAT_MAX.g} max={STAT_MAX.g} step={0.05} onChange={(g) => onChange({ ...v, g })} fmt={(x) => signed(x, 2)} />
+      <Slide label="Assists per 90" value={v.a} min={-STAT_MAX.a} max={STAT_MAX.a} step={0.05} onChange={(a) => onChange({ ...v, a })} fmt={(x) => signed(x, 2)} />
+      <Slide label="National-team minutes" value={v.nt} min={-STAT_MAX.nt} max={STAT_MAX.nt} step={5} onChange={(nt) => onChange({ ...v, nt })} fmt={(x) => `${signed(x)}%`} />
     </div>
   );
 }
 
-/* The lab: change what the payout projection assumes, for everyone at once or player by player, and add a player who doesn't exist.
-   Nothing here touches the account. */
+/* Starting points for a player you don't hold. */
+const PRESETS: Record<string, { label: string; club: number; sel: string; g: number; a: number; nt: number }> = {
+  star: { label: 'Star forward', club: 2100, sel: 'regular', g: 0.6, a: 0.3, nt: 70 },
+  starter: { label: 'Regular starter', club: 1950, sel: 'regular', g: 0.3, a: 0.2, nt: 40 },
+  rotation: { label: 'Rotation player', club: 1900, sel: 'rotation', g: 0.15, a: 0.1, nt: 10 },
+  prospect: { label: 'Young prospect', club: 1800, sel: 'bench', g: 0.1, a: 0.1, nt: 0 },
+};
+
+/* The lab: change what the payout projection assumes, for everyone at once or player by player, and see how buying a player you don't hold would move
+   your payout. Nothing here touches the account. */
 export function Lab() {
   const real = useWallet(); const demo = isDemo(); const w = useMemo(() => (demo ? demoWallet() : real), [demo, real]);
   const base = useMemo(() => { const p = getPool(); return { balance: p.balance as number, drain: p.drain as number, shift: 0 }; }, []);
   const [params, setParams] = useState<Required<PayoutParams>>(base);
   const [avg, setAvg] = useState<Stat>(ZERO);
   const [over, setOver] = useState<Record<string, Stat>>({});
-  const [ghost, setGhost] = useState({ name: 'New player', club: 1900, sel: 'regular', g: 0.3, a: 0.2, nt: 20, shares: 0 });
+  const [open, setOpen] = useState<string | null>(null);
+  const [preset, setPreset] = useState('starter');
+  const [ghost, setGhost] = useState({ club: PRESETS.starter.club, sel: PRESETS.starter.sel, g: PRESETS.starter.g, a: PRESETS.starter.a, nt: PRESETS.starter.nt, shares: 0 });
   const rows = Object.entries(w.positions).filter(([, p]) => p.shares > 0).map(([id, p]) => { const m = marketOf(id); return { id, shares: p.shares, m, value: p.shares * toCents(m?.price ?? 0) }; }).sort((a, b) => b.value - a.value);
   const value = rows.reduce((s, r) => s + r.value, 0);
   const eff = (id: string) => over[id] ?? avg;
   const gRating = ghostRating({ club: ghost.club, selection: SELECTION[ghost.sel] ?? 0, g: ghost.g, a: ghost.a, nt: ghost.nt });
-  const positions = useMemo(() => {
-    const o: Record<string, any> = Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares, shift: statShift(over[r.id] ?? avg) }]));
-    if (ghost.shares > 0) o.ghost = { shares: ghost.shares, ghost: { name: ghost.name.trim() || 'New player', rating: gRating } };
-    return o;
-  }, [rows.map((r) => `${r.id}:${r.shares}`).join(), avg, over, ghost.shares, gRating]);
-  const baseOnly = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }])), [rows.map((r) => `${r.id}:${r.shares}`).join()]);
+  const key = rows.map((r) => `${r.id}:${r.shares}`).join();
+  const held = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares, shift: statShift(over[r.id] ?? avg) }])), [key, avg, over]);
+  const positions = useMemo(() => ghost.shares > 0 ? { ...held, ghost: { shares: ghost.shares, ghost: { name: 'New player', rating: gRating } } } : held, [held, ghost.shares, gRating]);
+  const baseOnly = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, { shares: r.shares }])), [key]);
   const proj = useMemo(() => getProjection(positions, params), [positions, params]);
   const baseProj = useMemo(() => getProjection(baseOnly, base), [baseOnly, base]);
+  const withOne = useMemo(() => getProjection({ ...held, ghost: { shares: 1, ghost: { name: 'New player', rating: gRating } } }, params), [held, gRating, params]);
   const pool = getPool(proj.myWeight, params);
   const realNext = proj.rows.filter((r: any) => !r.ghost).reduce((s: number, r: any) => s + r.next, 0);
   const ghostRow = proj.rows.find((r: any) => r.ghost);
+  const perShare = withOne.rows.find((r: any) => r.ghost)?.next ?? 0;
   const yearly = value > 0 ? (realNext * 365 * 100) / value : 0;
   const yearlyBase = value > 0 ? (baseProj.next * 365 * 100) / value : 0;   // on today's figures, whatever the controls say
-  const changed = params.balance !== base.balance || params.drain !== base.drain || Object.values(positions).some((x: any) => x.shift) || !!ghostRow;
+  const changed = params.balance !== base.balance || params.drain !== base.drain || Object.values(held).some((x: any) => x.shift) || !!ghostRow;
   const reset = () => { setParams(base); setAvg(ZERO); setOver({}); setGhost((g) => ({ ...g, shares: 0 })); };
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
   const rowOf = (id: string) => proj.rows.find((x: any) => x.id === id);
+  const pick = (k: string) => { const q = PRESETS[k]; setPreset(k); setGhost((g) => ({ ...g, club: q.club, sel: q.sel, g: q.g, a: q.a, nt: q.nt })); };
+  const edit = (patch: Partial<typeof ghost>) => { setPreset('custom'); setGhost((g) => ({ ...g, ...patch })); };
+  /* the rating slider of a player you don't hold scales his club and stats together, keeping their mix */
+  const scaleGhost = (target: number) => { const k = target / Math.max(1, gRating); setPreset('custom'); setGhost((g) => ({ ...g, club: Math.round(Math.max(1000, Math.min(2500, g.club * k)) / 10) * 10, g: Math.round(Math.min(1, g.g * k) * 20) / 20, a: Math.round(Math.min(0.6, g.a * k) * 20) / 20, nt: Math.round(Math.min(100, g.nt * k) / 5) * 5 })); };
+  const gain = proj.next - baseProj.next;
   return (
     <div className="page">
       <h1>Lab</h1>
@@ -67,15 +83,14 @@ export function Lab() {
               <span className={`big rating ${changed ? 'frozen' : ''}`} style={{ alignItems: 'baseline', gap: 4 }}><Live value={changed ? yearlyBase : yearly} decimals={2} flash={!changed} /><span>%</span><span className="muted yr">a year</span></span>
               {changed && <span className="big pred" style={{ alignItems: 'baseline', gap: 4 }}><span aria-hidden="true" className="muted arrow">→</span><Live value={yearly} decimals={2} /><span>%</span><span className="muted yr">a year</span></span>}
             </div>
-            <p className="small" style={{ marginTop: 6, color: changed ? 'var(--ink)' : 'var(--muted)' }}>{rows.length ? (changed ? <>Your prediction: <b>{yearly >= yearlyBase ? '+' : '−'}{Math.abs(yearly - yearlyBase).toFixed(2)} points</b> against the projection on today’s figures.</> : 'Projection, on today’s figures.') : 'Back a player to see a yield. You can still try buying a player below.'}</p>
+            <p className="small" style={{ marginTop: 6, color: changed ? 'var(--ink)' : 'var(--muted)' }}>{rows.length ? (changed ? <>Your prediction: <b>{yearly >= yearlyBase ? '+' : '−'}{Math.abs(yearly - yearlyBase).toFixed(2)} points</b> against the projection on today’s figures.</> : 'Projection, on today’s figures.') : 'Back a player to see a yield. You can still try buying one below.'}</p>
             <p style={{ marginTop: 10 }}>{changed ? 'Predicted next payout ' : 'Next payout '}{changed && <s className="muted" style={{ marginRight: 6 }}>{credits(baseProj.next)}</s>}<b className="rating"><Live value={proj.next} /></b> credits{changed ? ' (predicted)' : ''}, in <Countdown at={pool.nextPayoutAt} />, at midnight UTC.</p>
-            {ghostRow && <p className="small muted">Of that, {credits(ghostRow.next)} comes from {ghostRow.name}. He also dilutes everyone else’s share.</p>}
             <p className="small muted" style={{ marginTop: 6 }}>You would hold {pct(proj.weightShare)} of all the rating weight, so you get that much of the {credits(pool.payoutToday)} credit payout.</p>
           </div>
           <div>
-            <div className="whatif" role="group" aria-label="Change what the projection assumes">
-              <label>Credits in the pool<input type="number" min={0} step={1000} inputMode="numeric" value={params.balance} onChange={(e) => setParam('balance', e.target.valueAsNumber)} /></label>
-              <label>Paid out each day, % of the pool<input type="number" min={0} max={100} step={0.05} inputMode="decimal" value={+(params.drain * 100).toFixed(3)} onChange={(e) => setParam('drain', Math.min(100, e.target.valueAsNumber) / 100)} /></label>
+            <div className="slides">
+              <Slide label="Credits in the pool" value={params.balance} min={0} max={Math.max(500000, base.balance * 4)} step={Math.max(1, Math.round(base.balance / 100))} onChange={(v) => setParam('balance', v)} fmt={(v) => int(v)} />
+              <Slide label="Paid out each day, % of the pool" value={+(params.drain * 100).toFixed(3)} min={0} max={5} step={0.05} onChange={(v) => setParam('drain', v / 100)} fmt={(v) => `${v.toFixed(2)}%`} />
             </div>
             <p className="small" role="status" style={{ color: 'var(--rating)' }}>{changed ? <>This projection uses your changes, not today’s figures. <button type="button" className="link" onClick={reset}>Back to today’s figures</button></> : ''}</p>
           </div>
@@ -84,40 +99,57 @@ export function Lab() {
 
       <section className="panel" aria-labelledby="lab-avg">
         <h2 id="lab-avg">All your players</h2>
-        <p className="small muted">Change goals, assists and national-team minutes for everyone you hold at once. A goal per 90 is worth 119 rating points, an assist 59, and playing all of his nation’s matches up to 100. Set one player differently below and he keeps his own numbers.</p>
-        <Stats v={avg} onChange={setAvg} id="avg" />
-        <p className="small">That is <b className="rating">{signed(statShift(avg))}</b> rating points for everyone without their own numbers.</p>
+        <p className="small muted">Slide the whole portfolio’s ratings, or shape what they do. Moving the rating slider scales every player’s goals, assists and national-team minutes together, keeping their mix. A goal per 90 is worth 119 rating points, an assist 59, and all of his nation’s matches up to 100.</p>
+        <div className="slides main">
+          <Slide label="Portfolio ratings move by" value={statShift(avg)} min={-MAX_SHIFT} max={MAX_SHIFT} step={1} onChange={(v) => setAvg(scaleStats(avg, v))} fmt={(v) => `${signed(v)} points`} />
+        </div>
+        <details className="fine"><summary>Goals, assists and national team</summary><StatSliders v={avg} onChange={setAvg} /></details>
       </section>
 
       <section className="panel" aria-labelledby="lab-each">
         <h2 id="lab-each">Player by player</h2>
-        {rows.length === 0 ? <p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> to try changes on them, or try buying a player below.</p> : (
-          <div style={{ overflowX: 'auto' }}><table className="lab-table"><thead><tr><th>Player</th><th className="num">Shares</th><th>Goals per 90, change</th><th>Assists per 90, change</th><th>National minutes, change %</th><th className="num">Rating</th><th className="num">Next payout</th></tr></thead>
-            <tbody>{rows.map((r) => { const e = eff(r.id), x = rowOf(r.id), own = !!over[r.id]; return (
-              <tr key={r.id}>
-                <td><a className="link" href={href.player(r.id)}>{r.m?.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.m?.club}{own && <> · <button type="button" className="link" onClick={() => setOver(({ [r.id]: _, ...rest }) => rest)}>use the average</button></>}</span></td>
-                <td className="num">{int(r.shares)}</td>
-                <td><input aria-label={`${r.m?.name}: goals per 90, change`} type="number" step={0.05} min={-1} max={2} value={e.g} onChange={(ev) => setOver((o) => ({ ...o, [r.id]: { ...(o[r.id] ?? avg), g: ev.target.valueAsNumber || 0 } }))} /></td>
-                <td><input aria-label={`${r.m?.name}: assists per 90, change`} type="number" step={0.05} min={-1} max={2} value={e.a} onChange={(ev) => setOver((o) => ({ ...o, [r.id]: { ...(o[r.id] ?? avg), a: ev.target.valueAsNumber || 0 } }))} /></td>
-                <td><input aria-label={`${r.m?.name}: national-team minutes, change in percent`} type="number" step={5} min={-100} max={100} value={e.nt} onChange={(ev) => setOver((o) => ({ ...o, [r.id]: { ...(o[r.id] ?? avg), nt: ev.target.valueAsNumber || 0 } }))} /></td>
-                <td className="num">{int(r.m?.rating ?? 0)} <span className="rating">{statShift(e) ? `${signed(statShift(e))} → ${int((r.m?.rating ?? 0) + statShift(e))}` : ''}</span></td>
-                <td className="num rating">{credits(x?.next ?? 0)}</td>
-              </tr>); })}
-              <tr className="cash"><td><b>Total</b></td><td /><td /><td /><td /><td /><td className="num rating"><b>{credits(realNext)}</b></td></tr>
-            </tbody></table></div>)}
+        {rows.length === 0 ? <p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> to try changes on them, or try buying one below.</p> : (
+          <ul className="lab-list">
+            {rows.map((r) => { const e = eff(r.id), x = rowOf(r.id), own = !!over[r.id], rating = r.m?.rating ?? 0, shown = open === r.id; return (
+              <li key={r.id} className="lab-row">
+                <div className="lab-row-h">
+                  <div><a className="link" href={href.player(r.id)}>{r.m?.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.m?.club}, {int(r.shares)} shares{own && <> · <button type="button" className="link" onClick={() => setOver(({ [r.id]: _, ...rest }) => rest)}>use the portfolio setting</button></>}</span></div>
+                  <div className="num"><b className="rating">{credits(x?.next ?? 0)}</b><span className="tiny faint" style={{ display: 'block' }}>next payout</span></div>
+                </div>
+                <Slide label="Rating" value={rating + statShift(e)} min={rating - MAX_SHIFT} max={rating + MAX_SHIFT} step={1} onChange={(v) => setOver((o) => ({ ...o, [r.id]: scaleStats(e, v - rating) }))} fmt={(v) => `${int(v)}${statShift(e) ? ` (${signed(statShift(e))})` : ''}`} />
+                <button type="button" className="link small" aria-expanded={shown} onClick={() => setOpen(shown ? null : r.id)}>{shown ? 'Hide stats' : 'Goals, assists, national team'}</button>
+                {shown && <StatSliders v={e} onChange={(s) => setOver((o) => ({ ...o, [r.id]: s }))} />}
+              </li>); })}
+            <li className="lab-total"><span>All together</span><b className="rating">{credits(realNext)}</b></li>
+          </ul>)}
       </section>
 
       <section className="panel ghost" aria-labelledby="lab-ghost">
         <h2 id="lab-ghost">If you bought a player</h2>
-        <p className="small muted">Describe a player you don’t hold, and how many shares, and see how your portfolio would move. He is only a profile for the projection above; nothing is bought.</p>
-        <div className="stat-in">
-          <label>Name<input type="text" value={ghost.name} maxLength={40} onChange={(e) => setGhost((g) => ({ ...g, name: e.target.value }))} /></label>
-          <label>Club rating<input type="number" step={10} min={1000} max={2500} value={ghost.club} onChange={(e) => setGhost((g) => ({ ...g, club: e.target.valueAsNumber || 0 }))} /></label>
-          <label>Playing time<select value={ghost.sel} onChange={(e) => setGhost((g) => ({ ...g, sel: e.target.value }))}><option value="regular">Regular starter</option><option value="rotation">Rotation</option><option value="bench">Bench</option></select></label>
-          <label>Shares<input type="number" step={1} min={0} value={ghost.shares} onChange={(e) => setGhost((g) => ({ ...g, shares: Math.max(0, Math.round(e.target.valueAsNumber || 0)) }))} /></label>
+        <p className="small muted">Start from a type of player, shape him, and choose how many shares. You see how your payout would move. He is only a profile for the projection; nothing is bought.</p>
+        <Segmented label="Starting point" value={preset as any} onChange={(v) => v !== 'custom' && pick(v)} options={[...Object.entries(PRESETS).map(([k, q]) => ({ value: k, label: q.label })), ...(preset === 'custom' ? [{ value: 'custom', label: 'Your own' }] : [])]} />
+        <div className="lab-grid">
+          <div>
+            <h3>His profile</h3>
+            <div className="slides">
+              <Slide label="Rating" value={gRating} min={1200} max={2800} step={5} onChange={scaleGhost} fmt={(v) => int(v)} hint="Moves his club and stats together" />
+              <Slide label="His club’s rating" value={ghost.club} min={1400} max={2300} step={10} onChange={(club) => edit({ club })} fmt={int} />
+              <Slide label="Goals per 90" value={ghost.g} min={0} max={1} step={0.05} onChange={(g) => edit({ g })} fmt={(v) => v.toFixed(2)} />
+              <Slide label="Assists per 90" value={ghost.a} min={0} max={0.6} step={0.05} onChange={(a) => edit({ a })} fmt={(v) => v.toFixed(2)} />
+              <Slide label="National-team minutes" value={ghost.nt} min={0} max={100} step={5} onChange={(nt) => edit({ nt })} fmt={(v) => `${v}%`} />
+            </div>
+            <Segmented label="How often he plays" value={ghost.sel as any} onChange={(sel) => edit({ sel })} options={[{ value: 'regular', label: 'Starter' }, { value: 'rotation', label: 'Rotation' }, { value: 'bench', label: 'Bench' }]} />
+          </div>
+          <div>
+            <h3>What you would hold</h3>
+            <Slide label="Shares" value={ghost.shares} min={0} max={Math.max(100, ...rows.map((r) => r.shares * 2))} step={1} onChange={(shares) => setGhost((g) => ({ ...g, shares }))} fmt={int} />
+            <div className="outcome" aria-live="polite">
+              <span className="tiny faint">Your next payout</span>
+              <div className="big-line"><s className={ghost.shares ? 'muted' : 'sr'}>{credits(baseProj.next)}</s> <b className="rating">{credits(ghost.shares ? proj.next : baseProj.next)}</b>{ghost.shares > 0 && <span className={gain >= 0 ? 'up' : 'down'}> {gain >= 0 ? '+' : '−'}{credits(Math.abs(gain))}</span>}</div>
+              <p className="small muted">{ghost.shares > 0 ? <>He would be rated {int(gRating)} and pay {credits(ghostRow?.next ?? 0)} of it. He takes a slice of the same pool, so each of your other players counts for a little less.</> : <>He would be rated {int(gRating)}. Each share of him pays about {credits(perShare)} a day. Slide the shares to see your total.</>}</p>
+            </div>
+          </div>
         </div>
-        <Stats v={{ g: ghost.g, a: ghost.a, nt: ghost.nt }} onChange={(s) => setGhost((g) => ({ ...g, ...s }))} id="ghost" absolute />
-        <p className="small">{ghost.name.trim() || 'New player'} would be rated <b className="rating">{int(gRating)}</b>. {ghost.shares > 0 ? <>Your next payout would go from <b>{credits(baseProj.next)}</b> to <b className="rating">{credits(proj.next)}</b>, of which {credits(ghostRow?.next ?? 0)} is his.</> : 'Enter how many shares to see how your payout would move.'}</p>
       </section>
 
       <section className="panel" aria-labelledby="pool-t">

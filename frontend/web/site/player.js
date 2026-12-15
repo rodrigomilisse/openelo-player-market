@@ -2,7 +2,7 @@
 import { immersive, curveFormation, textFormation, fieldFormation } from './scene.js';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 import { getPlayer, getClubs } from './api.js';
-import { GOAL_PTS, ASSIST_PTS } from './mock.js';
+import { GOAL_PTS, ASSIST_PTS, MAX_SHIFT, STAT_MAX, statShift, scaleStats } from './mock.js';
 import { badge, crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
 
 shell();
@@ -203,11 +203,23 @@ async function renderTransfer(p) {
       + `<span>${signed(parts.absence)}</span><span class="op">absence</span><span class="op">=</span>`
       + `<span class="projected">${number.format(projected)}</span><span class="${direction(change)}">${signed(change)}</span>`
       + `<small>${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change)} from today's ${number.format(p.rating)}${stays ? '' : `, ${counted > (p.club.base ?? p.club.rating) ? 'a step up' : 'a step down'} from ${escape(p.club.name)}`}.</small>`;
+    { const base0 = noStats(); rating.min = base0 - MAX_SHIFT; rating.max = base0 + MAX_SHIFT; if (document.activeElement !== rating) rating.value = base0 + statShift(stat);
+      const o = (n, t) => { lab.querySelector(`[data-o="${n}"]`).textContent = t; };
+      o('rating', `${number.format(base0 + statShift(stat))} (${signed(base0 + statShift(stat) - p.rating)} from today)`);
+      for (const k of ['g', 'a', 'nt']) { const el = lab.querySelector(`[data-stat="${k}"]`); if (document.activeElement !== el) el.value = stat[k]; o(k, k === 'nt' ? `${stat.nt > 0 ? '+' : stat.nt < 0 ? '−' : ''}${Math.abs(stat.nt)}%` : `${stat[k] > 0 ? '+' : stat[k] < 0 ? '−' : ''}${Math.abs(stat[k]).toFixed(2)}`); } }
     field('lab-reset').hidden = !(select.value !== 'same' || role !== 'same' || stat.g || stat.a || stat.nt);
     document.querySelectorAll('.rumour').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.club === select.value)));
   };
   select.addEventListener('change', update);
-  document.querySelector('.playerlab').addEventListener('input', (e) => { const k = e.target.dataset.stat; if (k) { const v = parseFloat(e.target.value); stat[k] = Number.isFinite(v) ? v : 0; update(); } });
+  const lab = document.querySelector('.playerlab'), rating = lab.querySelector('[data-lab="rating"]');
+  const noStats = () => { const club = select.value === 'same' ? (p.parts.length ? p.parts[0].value : p.club.rating) : (clubs.find((c) => c.id === select.value).base ?? clubs.find((c) => c.id === select.value).rating); return club + selectionFor[role] + parts.goals + parts.national + parts.absence; };
+  lab.addEventListener('input', (e) => {
+    const k = e.target.dataset.stat;
+    if (k) { const v = parseFloat(e.target.value); stat[k] = Number.isFinite(v) ? v : 0; }
+    else if (e.target === rating) { Object.assign(stat, scaleStats(stat, parseFloat(rating.value) - noStats())); }
+    else return;
+    update();
+  });
   field('lab-reset').addEventListener('click', () => {
     select.value = 'same'; role = 'same'; Object.assign(stat, { g: 0, a: 0, nt: 0 });
     document.querySelectorAll('[data-stat]').forEach((i) => { i.value = 0; });

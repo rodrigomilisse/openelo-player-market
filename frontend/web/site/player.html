@@ -98,6 +98,7 @@
       <div class="section-head"><h2 id="transfer-title"><span data-field="lab-name">Player</span> lab</h2><button class="button" type="button" data-field="lab-reset" hidden>Back to today</button></div>
       <p class="section-lede">Change what he does and see where his rating would land. A projection, not a forecast. Changes to his output count in full here; the real formula pulls a player with few minutes back towards the average.</p>
       <div class="rumours" data-field="rumours"></div>
+      <div class="slides main"><label class="slide"><span class="slide-h">His rating <output data-o="rating"></output></span><input type="range" data-lab="rating" aria-label="His rating"></label><span class="muted tiny">Moves his goals, assists and national-team minutes together, keeping their mix</span></div>
       <div class="lab-grid">
         <div>
           <h3>Club and playing time</h3>
@@ -113,14 +114,14 @@
         </div>
         <div>
           <h3>Goals and assists</h3>
-          <div class="stat-in">
-            <label>Goals per 90, change<input type="number" step="0.05" min="-1" max="2" value="0" data-stat="g"></label>
-            <label>Assists per 90, change<input type="number" step="0.05" min="-1" max="2" value="0" data-stat="a"></label>
+          <div class="slides">
+            <label class="slide"><span class="slide-h">Goals per 90 <output data-o="g"></output></span><input type="range" min="-0.5" max="0.5" step="0.05" value="0" data-stat="g"></label>
+            <label class="slide"><span class="slide-h">Assists per 90 <output data-o="a"></output></span><input type="range" min="-0.5" max="0.5" step="0.05" value="0" data-stat="a"></label>
           </div>
         </div>
         <div>
           <h3>National team</h3>
-          <div class="stat-in"><label>Minutes for his nation, change in %<input type="number" step="5" min="-100" max="100" value="0" data-stat="nt"></label></div>
+          <div class="slides"><label class="slide"><span class="slide-h">Minutes for his nation <output data-o="nt"></output></span><input type="range" min="-100" max="100" step="5" value="0" data-stat="nt"></label></div>
           <p class="preview-note" data-field="nation-note"></p>
         </div>
       </div>

@@ -18,3 +18,7 @@ export const SELECTION: Record<string, number | null>;
 export function statShift(s: { g: number; a: number; nt: number }): number;
 export function ghostRating(g: { club: number; selection: number; g: number; a: number; nt: number }): number;
 export const FEES: { taker: number; mint: number };
+
+export const STAT_MAX: { g: number; a: number; nt: number };
+export const MAX_SHIFT: number;
+export function scaleStats(s: { g: number; a: number; nt: number }, target: number): { g: number; a: number; nt: number };

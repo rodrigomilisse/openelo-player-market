@@ -300,3 +300,20 @@ tr.cash td { color: var(--muted); }
 .badge-ghost-unused { font-size: 12px; font-weight: 600; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; border: 1px dashed currentColor; color: var(--muted); vertical-align: middle; margin-left: 6px; }
 .lab-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 32px; margin: 12px 0; }
 .lab-grid h3 { margin: 0 0 6px; font-size: 15px; }
+
+/* Sliders */
+.slides { display: grid; gap: 14px; margin: 12px 0; }
+.slides.main { margin: 14px 0 6px; }
+.slides.main .slide-h label { color: var(--ink); font-weight: 600; }
+.slide { display: grid; gap: 6px; }
+.slide-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: var(--muted); font-size: 14px; }
+.slide-h output { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 600; }
+.slide input[type=range] { width: 100%; }
+details.fine { margin-top: 8px; } details.fine summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.lab-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 14px; }
+.lab-row { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 14px; }
+.lab-row-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.lab-total { display: flex; justify-content: space-between; padding: 4px 14px; }
+.outcome { margin-top: 14px; padding: 14px; border-radius: 14px; background: var(--well, rgba(255,255,255,.04)); }
+.outcome .big-line { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.outcome .up { color: var(--up); font-size: 18px; } .outcome .down { color: var(--down); font-size: 18px; }

@@ -418,6 +418,17 @@ export function pool(extraWeight = 0, o = {}) {
    the real formula shrinks it towards the average for a player with few minutes. */
 export const GOAL_PTS = 119, ASSIST_PTS = 59, NT_PTS = 100;
 export const statShift = (s) => Math.round(GOAL_PTS * (s.g || 0) + ASSIST_PTS * (s.a || 0) + NT_PTS * (s.nt || 0) / 100);   // nt: points of his nation's matches played, -100 to 100
+/* Sliders: how far each stat can move from today, and what that is worth together. Moving a rating slider scales all of a player's stat changes
+   by the same factor, keeping their mix; from a standing start it moves them all by the same fraction of their range. */
+export const STAT_MAX = { g: 0.5, a: 0.5, nt: 100 };
+export const MAX_SHIFT = Math.round(GOAL_PTS * STAT_MAX.g + ASSIST_PTS * STAT_MAX.a + NT_PTS);
+const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+export function scaleStats(s, target) {
+  const goal = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, target)), now = statShift(s);
+  if (Math.abs(now) < 1) { const t = goal / MAX_SHIFT; return { g: Math.round(t * STAT_MAX.g * 20) / 20, a: Math.round(t * STAT_MAX.a * 20) / 20, nt: Math.round(t * STAT_MAX.nt / 5) * 5 }; }
+  const k = goal / now;
+  return { g: Math.round(clampTo(s.g * k, STAT_MAX.g) * 20) / 20, a: Math.round(clampTo(s.a * k, STAT_MAX.a) * 20) / 20, nt: Math.round(clampTo(s.nt * k, STAT_MAX.nt) / 5) * 5 };
+}
 export const SELECTION = { same: null, regular: 100, rotation: -110, bench: -230 };
 /* A player who doesn't exist, to try a holding that isn't on the market: club part + playing time + goals and assists + national team. */
 export const ghostRating = (g) => Math.round(g.club + g.selection + GOAL_PTS * g.g + ASSIST_PTS * g.a + NT_PTS * g.nt / 100);
