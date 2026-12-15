@@ -25,3 +25,4 @@ export function getAuth(): { available: boolean; signedIn: boolean; email: strin
 export function signUpAccount(email: string, password: string): Promise<any>;
 export function signIn(email: string, password: string): Promise<any>;
 export function signOut(): Promise<any>;
+export function joinWaitlist(entry: { email?: string; country: string; wouldSpend: 'yes' | 'maybe' | 'no'; amount?: number; source?: string }): Promise<any>;

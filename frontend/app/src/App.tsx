@@ -4,6 +4,7 @@ import { Footer, Palette, PhoneTabs, TopBar } from './components/Shell';
 import { Toasts } from './components/ui';
 import { About } from './pages/About';
 import { Account } from './pages/Auth';
+import { WaitlistPopup } from './components/Waitlist';
 import './lib/auth';
 import { Club, Compare, Rankings, Week } from './pages/Browse';
 import { Player } from './pages/Player';
@@ -45,6 +46,7 @@ function Page() {
     <main id="main" tabIndex={-1} key={ver}>{body}</main>
     <Footer />
     <PhoneTabs route={route} />
+    <WaitlistPopup page={route.page} />
     <Palette open={palette} onClose={() => setPalette(false)} />
   </>);
 }

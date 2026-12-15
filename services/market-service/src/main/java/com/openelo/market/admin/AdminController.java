@@ -45,6 +45,24 @@ class AdminController {
 	record Overview(int users, int withEmail, long credits, long shares, List<UserRow> rows) {
 	}
 
+	record WaitRow(String email, String country, String wouldSpend, Integer amountEur, boolean signedIn, String source, Instant createdAt) {
+	}
+
+	record Waiting(int total, List<WaitRow> rows) {
+	}
+
+	@GetMapping("waitlist")
+	Waiting waitlist(@RequestHeader(value = "X-Admin-Token", required = false) String given) {
+		if (token.length == 0 || given == null
+				|| !MessageDigest.isEqual(token, given.getBytes(StandardCharsets.UTF_8))) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		List<WaitRow> rows = jdbc.sql("SELECT email, country, would_spend, amount_eur, user_id IS NOT NULL, source, created_at FROM waitlist ORDER BY created_at DESC")
+				.query((rs, i) -> new WaitRow(rs.getString(1), rs.getString(2), rs.getString(3), (Integer) rs.getObject(4), rs.getBoolean(5), rs.getString(6), rs.getTimestamp(7).toInstant()))
+				.list();
+		return new Waiting(rows.size(), rows);
+	}
+
 	@GetMapping("users")
 	Overview users(@RequestHeader(value = "X-Admin-Token", required = false) String given) {
 		if (token.length == 0 || given == null
