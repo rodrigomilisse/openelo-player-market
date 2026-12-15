@@ -1,6 +1,7 @@
 package com.openelo.market.dividends;
 
-import java.time.Instant;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,8 +31,20 @@ class DividendController {
 		this.jdbc = jdbc;
 	}
 
+	private static final String RUNS = "SELECT day, payout, paid, holders, total_weight FROM dividend_runs ORDER BY day DESC";
+
 	private static double credits(long units) {
 		return (double) units / Quoter.CREDIT_UNIT;
+	}
+
+	/** One day's run, as the pages show it. */
+	private static Map<String, Object> run(ResultSet rs) throws SQLException {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("day", rs.getDate("day").toLocalDate().toString());
+		m.put("payout", credits(rs.getLong("payout")));
+		m.put("paid", credits(rs.getLong("paid")));
+		m.put("holders", rs.getInt("holders"));
+		return m;
 	}
 
 	@GetMapping("dividends/pool")
@@ -49,31 +62,17 @@ class DividendController {
 			out.put("totalWeight", null);
 		}
 		out.put("nextPayoutAt", dividends.nextPayoutAt());
-		var last = jdbc.sql("SELECT day, payout, paid, holders, total_weight FROM dividend_runs ORDER BY day DESC LIMIT 1")
-				.query((rs, i) -> {
-					Map<String, Object> m = new LinkedHashMap<>();
-					m.put("day", rs.getDate(1).toLocalDate().toString());
-					m.put("payout", credits(rs.getLong(2)));
-					m.put("paid", credits(rs.getLong(3)));
-					m.put("holders", rs.getInt(4));
-					m.put("totalWeight", rs.getDouble(5));
-					return m;
-				}).optional();
-		out.put("lastPayout", last.orElse(null));
+		out.put("lastPayout", jdbc.sql(RUNS + " LIMIT 1").query((rs, i) -> {
+			Map<String, Object> m = run(rs);
+			m.put("totalWeight", rs.getDouble("total_weight"));
+			return m;
+		}).optional().orElse(null));
 		return out;
 	}
 
 	@GetMapping("dividends/history")
 	List<Map<String, Object>> history(@RequestParam(defaultValue = "30") int days) {
-		return jdbc.sql("SELECT day, payout, paid, holders FROM dividend_runs ORDER BY day DESC LIMIT :n")
-				.param("n", Math.max(1, Math.min(days, 365))).query((rs, i) -> {
-					Map<String, Object> m = new LinkedHashMap<>();
-					m.put("day", rs.getDate(1).toLocalDate().toString());
-					m.put("payout", credits(rs.getLong(2)));
-					m.put("paid", credits(rs.getLong(3)));
-					m.put("holders", rs.getInt(4));
-					return m;
-				}).list();
+		return jdbc.sql(RUNS + " LIMIT :n").param("n", Math.max(1, Math.min(days, 365))).query((rs, i) -> run(rs)).list();
 	}
 
 	/** What one user has been paid, and what the next payout would be at today's holdings and ratings. */

@@ -3,48 +3,18 @@ package com.openelo.market;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 // The market read endpoints over the real flows: sign up, deposit, list a player's share, mint, and
 // trade on the book, then read it all back. Like MarketServiceApplicationTests, it needs the local
 // Postgres and Redis (infra/compose.yml). Each run lists a fresh player id, so runs do not collide.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class MarketReadEndpointsTests {
-
-	private static final JsonMapper JSON = JsonMapper.builder().build();
-
-	private final HttpClient http = HttpClient.newHttpClient();
-
-	@LocalServerPort
-	int port;
-
-	private HttpResponse<String> send(String method, String path, String body) throws Exception {
-		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-				.header("Content-Type", "application/json");
-		request.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
-		return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-	}
-
-	private JsonNode json(String method, String path, String body) throws Exception {
-		HttpResponse<String> response = send(method, path, body);
-		assertTrue(response.statusCode() < 300, method + " " + path + " -> " + response.statusCode() + " " + response.body());
-		return response.body().isBlank() ? null : JSON.readTree(response.body());
-	}
-
-	private JsonNode get(String path) throws Exception {
-		return json("GET", path, null);
-	}
+class MarketReadEndpointsTests extends HttpTest {
 
 	private String signUp(String name) throws Exception {
 		String user = json("POST", "/users", "{\"owner\":\"" + name + "\"}").get("userId").asString();
