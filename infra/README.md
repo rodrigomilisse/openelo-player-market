@@ -1,6 +1,6 @@
 # infra
 
-Local runtime stack (Docker Compose: PostgreSQL, Kafka, Keycloak, observability), database migrations and CI configuration. Not yet scaffolded.
+Local runtime stack: `compose.yml` starts PostgreSQL and Redis (what market-service needs; its migrations live with the service). Kafka, Keycloak, observability and CI configuration are not set up yet.
 
 ## AWS
 

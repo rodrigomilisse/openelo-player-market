@@ -1,7 +1,7 @@
 # Public site
 
 The public OpenElo site: player and club ratings, how they are made, and how they moved.
-No trading here; the market's design prototypes are in `../design/`. The site borrows their
+The play-money market preview (trade, portfolio, lab) is on the same pages; its design prototypes are in `../design/`. The site borrows their
 night-stadium language, and `../design/stadium.js` for the player page's 3D scene.
 
 ```sh
@@ -15,17 +15,17 @@ python3 -m http.server 8000   # then open http://localhost:8000/site/
 |---|---|
 | `index.html` | This week: the matchday's headline mover, biggest risers and fallers, the top ten, clubs that moved |
 | `rankings.html` | How you browse. Rank **players, clubs or leagues** (text tabs), by OpenElo, last match, season or age, and for players by price, price rising this week or payout for the price (simulated prices; the columns follow the choice). Filter by name, league, club, position, age, or watched only, and tick *Inactive players* to include players with no match in the last 365 days (off by default: `GET /players?inactive=true`, fetched only when ticked; greyed out and unranked). The view is in the URL (`?by=clubs&sort=week&league=`) |
-| `index.html` | This week: the matchday's headline mover, biggest risers and fallers among the 250 highest rated players |
-| `rankings.html` | Every player: filter by name, league, club, position and age; sort by rating, last match, season, age |
 | `player.html?id=` | The rating as an equation (club + selection + goals and assists + national team − absence), his season against his club's (3D behind the hero, 2D chart), **if he moved** (swap in any club's rating, choose how often he'd play), **market price** (simulated preview), matches, the parts explained, ranking neighbours |
 | `club.html?id=` | Club rating and ranks, **who carries the team** (each player's gap above or below the club), the club's season, results |
 | `compare.html?a=&b=` | Two players side by side: verdict, part by part, both seasons on one chart |
 | `leagues.html` | Leagues by average club rating; each league's clubs by rating against their table position |
 | `how.html` | The formula in plain steps, a worked example, how to check it, questions |
-| `portfolio.html` | Your players, next payout and orders (**Holdings** tab), and the pool, how your slice is worked out, a player-by-player projection and payouts received (**Dividends** tab, `#dividends`). Play money |
+| `portfolio.html` | Your net worth over time, your assets, the payout you are in line for and its annualized yield, payouts received, recent activity. Play money |
+| `lab.html` | Try changes to the pool or to ratings and see what they would do to your payout: all your players, one player, a player you do not hold ("if you bought a player"), the pool, and how your slice is worked out. Play money |
 | `trade.html?id=` | Buy and sell one player: order book, quote, order form. Reached from his player page or your portfolio |
 | `watchlist.html`, `activity.html` | Players you watch; your trades and payouts. In the More menu |
-| `dividends.html`, `market.html` | Redirects to the Dividends tab and to Rankings, for old links |
+| `account.html`, `admin.html` | Optional email-and-password account (market backend only); the owner's view of accounts (needs the admin token). The real-money launch list is filled in from the React app only and read with `GET /admin/waitlist` on market-service and the same token; the site has no page for it |
+| `dividends.html`, `market.html` | Redirects to the Lab and to Rankings, for old links |
 
 ## Navigation
 

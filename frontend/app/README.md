@@ -14,19 +14,19 @@ It has the features of the stadium site (branch `claude/one-app-navigation`), in
 | `#club-<id>` | Club rating and ranks, season, results, who carries the team |
 | `#compare-<a>--<b>` | Two players part by part, both seasons |
 | `#portfolio`, `#dividends` | One page, no tabs: first-visit "How the market works"; next payout (countdown, one-match range, your share of all rating weight, Simulate the next payout, How it’s worked out); total, credits, shares worth, price gain, dividends received; your players (shares, paid, price now, worth, gain, dividends so far, next payout); open orders with cancel; Dividends (pool balance, daily drain, today’s payout, your part; the weight formula; next payout player by player with weight share, one-match range bar and total; payouts received); recent activity. `#dividends` opens it at the dividends section |
-| `#account` | Optional email-and-password account, as on the deployed site: create one (keeps your practice credits and players), sign in, sign out (starts a fresh practice account). Preview: kept in this browser, passwords only as a hash |
+| `#account` | Optional email-and-password account, as on the deployed site: create one (keeps your practice credits and players), sign in, sign out (starts a fresh practice account). Lives on market-service, so it needs the market backend. Also holds the real-money launch list form (would you spend real money, how much, where), which is also offered once as a popup after your first holding |
 | `#about` | How it works, the market, questions, about, draft terms and privacy |
 
-Shell: a Back button on player, club and compare pages; the logo always returns to This week; one navigation (This week, Rankings, Portfolio, More), Cmd/Ctrl+K search for players and clubs, theme
-(follows the device, or dark or light grey), play balance, waitlist in the footer (browser only), bottom tabs on phones.
+Shell: a Back button on player, club and compare pages; the logo always returns to This week; one navigation (This week, Rankings, Portfolio, More), Cmd/Ctrl+K search for players and clubs, play balance, bottom tabs on phones. Dark only: the theme switch was removed (`data-theme="dark"` is set in `index.html` and again in `App.tsx`).
 
-**Mock only.** It reads the fictional world in `../web/site/mock.js`; the play wallet (ported from the site's
-`api.js`, amounts in integer hundredths) lives in `localStorage`. Every page says so; `index.html` is noindex.
-It is not deployed; the preview is a private claude.ai artifact.
+**Data.** Everything goes through the site's `../web/site/api.js` (alias `@api`). With `ratingsApi` and `marketApi` set in
+`config.js` it reads ratings from rating-service and keeps the play account, orders and sign-in on market-service. With
+neither set it falls back to the fictional world in `../web/site/mock.js` and keeps the play wallet in `localStorage`
+(amounts in integer hundredths). Mock pages say so; `index.html` is noindex. The preview is a private claude.ai artifact.
 
 ```bash
 npm install
-npm test          # money and number formatting
+npm test          # money and number formatting, hash routes
 npm run build     # type-check, one self-contained dist/index.html, then dist/artifact/ for the preview link
 ```
 
@@ -51,10 +51,10 @@ These override anything else in this folder, the plan or a skill.
 | Path | What it is |
 |---|---|
 | `src/styles.css` | Tokens for dark (default) and light, the glass finish (`data-surface="glass"`) |
-| `src/lib/data.ts` | The only data access (mock today, the read API later) |
+| `src/lib/data.ts` | The only data access: loads each route's data through `api.js` before the page shows |
 | `src/lib/format.ts` | Money in whole hundredths, integer formatting, real minus sign, UTC dates |
-| `src/lib/wallet.ts` | Play-money wallet in `localStorage` |
+| `src/lib/store.ts` | The play-money account as the pages see it (a copy of market-service's, or the browser's own) |
+| `src/lib/auth.ts`, `src/lib/router.ts` | Sign-in state; hash routes (`parse` is unit-tested) |
 | `src/components/` | Chart (scrub drives the headline figures), ticket with hold to confirm, order book, search palette (Cmd/Ctrl+K), phone sheet |
 
-Not yet built (plan phases 2 to 5): router, Rankings, Portfolio, This week, TanStack Query, MSW,
-OpenAPI types, shadcn/Base UI primitives. The nav items say so when pressed.
+Not built: TanStack Query, MSW, OpenAPI types, shadcn/Base UI primitives (see `../PREMIUM-PLAN.md`).
