@@ -4,7 +4,7 @@ import { Live } from '../components/Live';
 import { Slide } from '../components/Slide';
 import { Segmented } from '../components/ui';
 import { getPool, getProjection, marketOf, type PayoutParams } from '../lib/data';
-import { credits, int, toCents } from '../lib/format';
+import { credits, int, toCents, pctYear } from '../lib/format';
 import { href } from '../lib/router';
 import { useWallet } from '../lib/store';
 import { Countdown } from './Portfolio';
@@ -60,8 +60,10 @@ export function Lab() {
   const realNext = proj.rows.filter((r: any) => !r.ghost).reduce((s: number, r: any) => s + r.next, 0);
   const ghostRow = proj.rows.find((r: any) => r.ghost);
   const perShare = withOne.rows.find((r: any) => r.ghost)?.next ?? 0;
-  const yearly = value > 0 ? (realNext * 365 * 100) / value : 0;
-  const yearlyBase = value > 0 ? (baseProj.next * 365 * 100) / value : 0;   // on today's figures, whatever the controls say
+  // value is in hundredths of a credit and payouts in credits: a year of payouts over the value, as a percentage
+  const yearOn = (nextCredits: number, cents: number) => (cents > 0 ? (nextCredits * 365 * 100) / (cents / 100) : 0);
+  const yearly = yearOn(realNext, value);
+  const yearlyBase = yearOn(baseProj.next, value);   // on today's figures, whatever the controls say
   const changed = params.balance !== base.balance || params.drain !== base.drain || Object.values(held).some((x: any) => x.shift) || !!ghostRow;
   const reset = () => { setParams(base); setAvg(ZERO); setOver({}); setGhost((g) => ({ ...g, shares: 0 })); };
   const setParam = (k: keyof PayoutParams, v: number) => setParams((p) => ({ ...p, [k]: Number.isFinite(v) && (k === 'shift' || v >= 0) ? v : p[k] }));
@@ -114,13 +116,13 @@ export function Lab() {
               <li key={r.id} className="lab-row">
                 <div className="lab-row-h">
                   <div><a className="link" href={href.player(r.id)}>{r.m?.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.m?.club}, {int(r.shares)} shares{own && <> · <button type="button" className="link" onClick={() => setOver(({ [r.id]: _, ...rest }) => rest)}>use the portfolio setting</button></>}</span></div>
-                  <div className="num"><b className="rating">{credits(x?.next ?? 0)}</b><span className="tiny faint" style={{ display: 'block' }}>next payout</span></div>
+                  <div className="num"><b className="rating">{credits(x?.next ?? 0)}</b><span className="tiny faint" style={{ display: 'block' }}>next payout, {pctYear(r.value > 0 ? yearOn(x?.next ?? 0, r.value) : null)} a year</span></div>
                 </div>
                 <Slide label="Rating" value={rating + statShift(e)} min={rating - MAX_SHIFT} max={rating + MAX_SHIFT} step={1} onChange={(v) => setOver((o) => ({ ...o, [r.id]: scaleStats(e, v - rating) }))} fmt={(v) => `${int(v)}${statShift(e) ? ` (${signed(statShift(e))})` : ''}`} />
                 <button type="button" className="link small" aria-expanded={shown} onClick={() => setOpen(shown ? null : r.id)}>{shown ? 'Hide stats' : 'Goals, assists, national team'}</button>
                 {shown && <StatSliders v={e} onChange={(s) => setOver((o) => ({ ...o, [r.id]: s }))} />}
               </li>); })}
-            <li className="lab-total"><span>All together</span><b className="rating">{credits(realNext)}</b></li>
+            <li className="lab-total"><span>All together</span><b className="rating">{credits(realNext)} <span className="small muted">({pctYear(value > 0 ? yearly : null)} a year)</span></b></li>
           </ul>)}
       </section>
 

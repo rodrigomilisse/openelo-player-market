@@ -71,7 +71,7 @@ export function Portfolio() {
   const gainOf = (r: any) => (r.costCents ? r.value - r.costCents : 0);
   const shown = rows.filter((r) => !q.trim() || `${r.m?.name} ${r.m?.club}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => sort === 'name' ? String(a.m?.name).localeCompare(String(b.m?.name)) : sort === 'payout' ? nextOf(b.id) - nextOf(a.id) : sort === 'value' ? b.value - a.value : sort === 'gain' ? gainOf(b) - gainOf(a) : b.shares - a.shares);
-  const yearly = value > 0 ? (proj.next * 365 * 100) / value : 0;
+  const yearly = value > 0 ? (proj.next * 365 * 100) / (value / 100) : 0;   // payouts in credits, value in hundredths of a credit
   const [range, setRange] = useState<Range>('max');
   const nwAll = useMemo(() => netWorth(w, value), [w, value]);
   // the window's first day (a fractional index): changing the range slides it, so the line grows or shrinks from where it is
