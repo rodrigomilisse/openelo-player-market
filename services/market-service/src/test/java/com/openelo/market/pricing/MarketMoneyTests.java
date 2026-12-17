@@ -35,6 +35,9 @@ class MarketMoneyTests {
 	@Autowired
 	org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
+	@Autowired
+	Proportional proportional;
+
 	private Instant next = Instant.now().plusSeconds(1);
 
 	private Map<UUID, Long> snapshot(Map<UUID, Long> asks) {
@@ -77,5 +80,25 @@ class MarketMoneyTests {
 		long after = price(a);
 		assertTrue(after <= pa / 10 + 1, "money left A: " + after + " after " + pa);
 		assertTrue(price(b) > pb, "and B's share of the market grew");
+	}
+
+	@Test
+	void withLivePricesEveryMintMovesEveryPrice() {
+		Id<IAsset> a = tx.execute(s -> shares.listShare()), b = tx.execute(s -> shares.listShare());
+		minted(a, 100_000_000);
+		minted(b, 100_000_000);
+		next = next.plusMillis(5);
+		snapshot(Map.of());
+		MarketMoney live = new MarketMoney(jdbc, proportional, true), daily = new MarketMoney(jdbc, proportional, false);
+		long before = proportional.marginalPrice(live.state(a));
+		assertEquals(before, proportional.marginalPrice(daily.state(a)), "the same right after a payout");
+
+		long others = live.state(a).others();
+		minted(b, others); // as much money into B as the whole market held besides A
+		long now = proportional.marginalPrice(live.state(a));
+		assertTrue(now < before, "A's share falls at once: " + before + " to " + now);
+		assertEquals(Proportional.priceOf(proportional.whole(), 100_000_000, 100_000_000 + 2 * others), now,
+				"to his money over the whole market now");
+		assertEquals(before, proportional.marginalPrice(daily.state(a)), "with live prices off, A waits for the payout");
 	}
 }

@@ -47,6 +47,11 @@ The code also had a bug: since redemption was removed (ADR-0021), the base price
    counts against everyone else at the next payout. Before the first snapshot there is no reference,
    so everyone else's money is read live.
 
+   A switch, `openelo.market.live-prices`, reads everyone else's money live all the time instead: their
+   snapshot money plus what was minted into them since, so every mint moves every price at once. It is
+   on while the owner tests the market and is to be turned off for payout-referenced prices. Money still
+   leaves only at a payout either way.
+
 4. **Money leaves through resting sells.** A player's money in a snapshot is his previous money plus
    what was minted into him since. Where holders rest a sell below his mint price, his money is cut to
    the amount that prices him at that sell against everyone else's money. A flop's value falls as soon
@@ -97,6 +102,7 @@ The code also had a bug: since redemption was removed (ADR-0021), the base price
 | Shown value of one ledger unit of part price | 250,000 | derived |
 | Floor value | 2,500,000 | derived |
 | Dividend weight | 2^(rating ÷ 128) | `openelo.dividends.rating-scale` |
+| Live prices | on (testing) | `openelo.market.live-prices` |
 | Heat | 1% per 5% of the market's money minted in 30 days | `Heat` |
 
 A lone user's 10,000 credits buy 31.25 parts of the whole market. If he splits them across players,

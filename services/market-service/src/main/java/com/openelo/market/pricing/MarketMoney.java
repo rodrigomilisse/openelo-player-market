@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -25,6 +26,10 @@ import com.openelo.market.common.Id;
 // him since: only his own minting moves his price, so mints of different players never wait on each other.
 // Before the first snapshot there is no reference yet, so everyone else's money is read live.
 //
+// With openelo.market.live-prices on, everyone else's money is read live all the time: their snapshot
+// money plus what was minted into them since, so every mint moves every price at once. For testing; it
+// makes mints of different players read each other's writes. Money still leaves only at a payout.
+//
 // A player's money is the base credits minted into him, cut back at each snapshot to what his cheapest
 // resting sell implies: when holders offer him below his mint price, money leaves him.
 @Service
@@ -39,9 +44,12 @@ public class MarketMoney {
 
 	private final Proportional proportional;
 
-	MarketMoney(JdbcClient jdbc, Proportional proportional) {
+	private final boolean live;
+
+	MarketMoney(JdbcClient jdbc, Proportional proportional, @Value("${openelo.market.live-prices:false}") boolean live) {
 		this.jdbc = jdbc;
 		this.proportional = proportional;
+		this.live = live;
 	}
 
 	public Optional<Snapshot> lastSnapshot() {
@@ -92,7 +100,11 @@ public class MarketMoney {
 		if (last.isPresent() && last.get().total() > 0) {
 			long own = jdbc.sql("SELECT money FROM player_money WHERE taken_at = :t AND share_id = :s")
 					.param("t", Timestamp.from(since)).param("s", share).query(Long.class).optional().orElse(0L);
-			return new Proportional.State(own, last.get().total() - own, today);
+			long others = last.get().total() - own;
+			if (live) {
+				others = Math.addExact(others, mintedIntoAllSince(since) - today);
+			}
+			return new Proportional.State(own, others, today);
 		}
 		return new Proportional.State(0, mintedIntoAllSince(since) - today, today);
 	}
