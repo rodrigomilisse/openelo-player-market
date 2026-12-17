@@ -1,22 +1,20 @@
 package com.openelo.market.pricing;
 
-import java.util.OptionalLong;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 // ADR-0023: the curve and heat are scaled by reference ÷ current, where current is the money in the
-// market at the last dividend payout and reference is a public constant. When the market's money
-// doubles, the slope and the heat per part halve, so the same share of the market's money on a player
-// gives the same price at any size. The factor changes once a day, when a payout runs.
+// market now and reference is one user's grant. When the market's money doubles, the slope and the heat
+// per part halve, so the same share of the market's money on a player gives the same price at any size.
+// Money changes only when someone joins (or withdraws), so that is when the factor changes.
 @Component
 public class MarketScale {
 
 	private static final Object FACTORS = new Object();
 
-	/** reference ÷ current, both in ledger units. Before the first payout current = reference. */
+	/** reference ÷ current, both in ledger units. With no money in the market yet, current = reference. */
 	public record Factor(long reference, long current) {
 	}
 
@@ -24,7 +22,7 @@ public class MarketScale {
 
 	private final long reference;
 
-	MarketScale(MarketMoney money, @Value("${openelo.curve.reference-credits:1000000}") long referenceCredits) {
+	MarketScale(MarketMoney money, @Value("${openelo.curve.reference-credits:10000}") long referenceCredits) {
 		if (referenceCredits < 1) {
 			throw new IllegalArgumentException("openelo.curve.reference-credits must be at least 1");
 		}
@@ -33,7 +31,7 @@ public class MarketScale {
 	}
 
 	// Read once per transaction, like the supply: every component of one quote must use the same factor
-	// even if a payout commits while the quote is being priced.
+	// even if someone joins while the quote is being priced.
 	public Factor factor() {
 		if (!TransactionSynchronizationManager.isSynchronizationActive()) {
 			return read();
@@ -51,8 +49,7 @@ public class MarketScale {
 	}
 
 	private Factor read() {
-		OptionalLong current = money.creditsAtLastPayout();
-		long credits = current.isPresent() && current.getAsLong() > 0 ? current.getAsLong() : reference;
-		return new Factor(reference, credits);
+		long credits = money.creditsInMarket();
+		return new Factor(reference, credits > 0 ? credits : reference);
 	}
 }

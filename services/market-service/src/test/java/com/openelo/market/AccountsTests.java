@@ -57,8 +57,8 @@ class AccountsTests {
 		assertTrue(session.get("signedIn").asBoolean());
 		assertEquals(userId, session.get("userId").asString());
 		assertFalse(JSON.readTree(send("GET", "/auth/session", null, null).body()).get("signedIn").asBoolean());
-		assertEquals(1_000L * 1000, JSON.readTree(send("GET", "/users/" + userId + "/balances", null, null).body())
-				.get("available").get("00000000-0000-0000-0000-000000000000").asLong(), "a new account starts with 1,000 credits");
+		assertEquals(10_000L * 1000, JSON.readTree(send("GET", "/users/" + userId + "/balances", null, null).body())
+				.get("available").get("00000000-0000-0000-0000-000000000000").asLong(), "a new account starts with 10,000 credits");
 
 		assertEquals(409, send("POST", "/auth/signup", "{\"email\":\"" + email.toUpperCase() + "\",\"password\":\"another long one\"}", null).statusCode());
 		assertEquals(422, send("POST", "/auth/signup", "{\"email\":\"x" + email + "\",\"password\":\"short\"}", null).statusCode());

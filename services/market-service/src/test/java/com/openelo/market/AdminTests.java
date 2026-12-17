@@ -57,7 +57,7 @@ class AdminTests {
 			}
 		}
 		assertTrue(row != null, "the new account is listed");
-		assertEquals(1_000L * 1000, row.get("credits").asLong());
+		assertEquals(10_000L * 1000, row.get("credits").asLong());
 		assertTrue(row.get("signedIn").asBoolean());
 		assertTrue(all.get("users").asInt() >= 1);
 	}

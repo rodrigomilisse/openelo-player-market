@@ -14,7 +14,7 @@ import com.openelo.market.pricing.MarketScale.Factor;
 // ADR-0023: the curve and heat scaled by the money in the market, with no database.
 class ScaledCurveTests {
 
-	private static final long REFERENCE = 1_000_000 * Curve.PRICE_UNIT;
+	private static final long REFERENCE = 10_000 * Curve.PRICE_UNIT; // one user's grant
 
 	private final Curve curve = new Curve(null, null);
 
@@ -26,7 +26,7 @@ class ScaledCurveTests {
 	void atTheReferenceSizeItIsThePlainAffineCurve() {
 		Factor same = new Factor(REFERENCE, REFERENCE);
 		assertEquals(2_000, mint(0, 1, same), "an unheld player costs 2 credits");
-		assertEquals(2_000 + 100 * 1_000, mint(1_000, 1, same), "each part adds 0.1 credit");
+		assertEquals(2_000 + 1_000 * 1_000, mint(1_000, 1, same), "each part adds 1 credit");
 		long n = 50, from = 7;
 		long expected = Curve.START * n + Curve.SLOPE_AT_REFERENCE * (from * n + n * (n - 1) / 2);
 		assertEquals(expected, mint(from, n, same));
@@ -38,7 +38,7 @@ class ScaledCurveTests {
 		for (long supply : new long[] { 0, 10, 2_480, 99_999 }) {
 			assertEquals(mint(supply, 1, small), mint(2 * supply, 1, big), "supply " + supply);
 		}
-		assertEquals(250_000, mint(4_960, 1, big), "a 250M player in a market twice the reference size");
+		assertEquals(250_000, mint(496, 1, big), "a 250M player in a market twice the reference size");
 	}
 
 	@Test
@@ -49,9 +49,9 @@ class ScaledCurveTests {
 
 	@Test
 	void buyersRoundUpAndThePoolRoundsDown() {
-		Factor thirds = new Factor(REFERENCE, 3 * REFERENCE); // 100 ÷ 3 units per part
-		assertEquals(2_034, curve.sumPrices(1, 1, thirds, RoundingMode.CEILING));
-		assertEquals(2_033, curve.sumPrices(1, 1, thirds, RoundingMode.FLOOR));
+		Factor thirds = new Factor(REFERENCE, 3 * REFERENCE); // 1,000 ÷ 3 units per part
+		assertEquals(2_334, curve.sumPrices(1, 1, thirds, RoundingMode.CEILING));
+		assertEquals(2_333, curve.sumPrices(1, 1, thirds, RoundingMode.FLOOR));
 	}
 
 	@Test
@@ -88,5 +88,24 @@ class ScaledCurveTests {
 		long big = Heat.premium(1_000, 200, 400, new Factor(REFERENCE, 2 * REFERENCE));
 		double ratio = (double) big / small;
 		assertTrue(Math.abs(ratio - 2) < 0.02, "twice the parts at the same prices and heat: " + ratio);
+	}
+
+	// The whole mint cost of an order: base price, heat (nothing minted before it) and the 10% fee.
+	private long orderCost(long amount, Factor factor) {
+		long base = mint(0, amount, factor);
+		return base + Heat.premium(0, amount, 0, factor) + Math.ceilDiv(base * 100, 1000);
+	}
+
+	@Test
+	void oneUserCanPushAStarAndTheNextUserHalvesIt() {
+		Factor alone = new Factor(REFERENCE, REFERENCE);
+		long parts = 0;
+		while (orderCost(parts + 1, alone) <= 10_000 * Curve.PRICE_UNIT) {
+			parts++;
+		}
+		assertEquals(128, parts, "one user's 10,000 credits buy 128 parts of a fresh player");
+		assertEquals(130_000, mint(parts, 1, alone), "his next part costs 130 credits: a 130M value");
+		Factor two = new Factor(REFERENCE, 2 * REFERENCE);
+		assertEquals(66_000, mint(parts, 1, two), "a second user joins: the slope halves, 66M, and he mints there");
 	}
 }

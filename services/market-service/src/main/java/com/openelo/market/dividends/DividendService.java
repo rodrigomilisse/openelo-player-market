@@ -95,12 +95,6 @@ public class DividendService {
 		return today().plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC);
 	}
 
-	// Every credit the treasury has issued and not taken back: wallets, escrow and the dividend pool
-	// (ADR-0023). Moving credits between them never changes it; only deposits and withdrawals do.
-	long creditsInMarket() {
-		return Math.negateExact(ledger.getBalance(platform.getAccountId(), platform.getCreditsId()));
-	}
-
 	public long poolBalance() {
 		return tx.execute(s -> ledger.getBalance(platform.getPoolAccountId(), platform.getCreditsId()));
 	}
@@ -125,9 +119,8 @@ public class DividendService {
 		tx.executeWithoutResult(status -> {
 			long paid = plan.amounts().values().stream().mapToLong(Long::longValue).sum();
 			jdbc.sql("""
-					INSERT INTO dividend_runs (day, pool, payout, paid, total_weight, holders, created_at, credits_in_market)
-					VALUES (:d, :pool, :payout, :paid, :w, :h, :now, :money)""").param("d", day).param("pool", plan.pool())
-					.param("money", creditsInMarket())
+					INSERT INTO dividend_runs (day, pool, payout, paid, total_weight, holders, created_at)
+					VALUES (:d, :pool, :payout, :paid, :w, :h, :now)""").param("d", day).param("pool", plan.pool())
 					.param("payout", plan.payout()).param("paid", paid).param("w", plan.totalWeight())
 					.param("h", (int) plan.amounts().keySet().stream().map(Holding::userId).distinct().count())
 					.param("now", java.sql.Timestamp.from(now)).update();

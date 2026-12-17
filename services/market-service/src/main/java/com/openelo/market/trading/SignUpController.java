@@ -25,7 +25,7 @@ class SignUpController {
 	// has no deposit endpoint (Caddy refuses /bank/*), so a visitor cannot hand themselves more.
 	private final long playStartCredits;
 
-	SignUpController(SignUp signUp, BankService bank, @Value("${openelo.play.start-credits:1000}") long playStartCredits) {
+	SignUpController(SignUp signUp, BankService bank, @Value("${openelo.play.start-credits:10000}") long playStartCredits) {
 		this.signUp = signUp;
 		this.bank = bank;
 		this.playStartCredits = playStartCredits;

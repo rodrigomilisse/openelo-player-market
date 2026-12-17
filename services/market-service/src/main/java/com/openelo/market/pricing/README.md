@@ -11,7 +11,7 @@ account is the ledger account whose id is the share's id (`ShareService`). Desig
 - [x] `Quoter.mint` / `Quoter.redeem` for a share and an amount
 - [x] Orders priced over the range they walk, not one price × amount
 - [x] Time as an injected `Clock`
-- [x] Base curve shape chosen: affine, slope scaled by the money in the market at the last payout ([ADR-0023](../../../../../../../../../docs/adr/0023-curve-scaled-to-market-money.md)); constants are placeholders
+- [x] Base curve shape chosen: affine, slope scaled by the money in the market ([ADR-0023](../../../../../../../../../docs/adr/0023-curve-scaled-to-market-money.md)); constants are placeholders
 - [x] Heat: mint premium over the curve; every share minted in the window adds the same heat (linear), scaled with the slope (ADR-0023)
 - [x] Heat building up share by share within an order
 - [x] Heat derived from mint history (nothing stored)

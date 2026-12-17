@@ -56,8 +56,8 @@ class MarketReadEndpointsTests {
 	void aPlayAccountStartsWithThousandCreditsGrantedByTheServer() throws Exception {
 		String play = json("POST", "/users", "{\"owner\":\"play\"}").get("userId").asString();
 		JsonNode available = get("/users/" + play + "/balances").get("available");
-		assertEquals(1_000L * 1000, available.get("00000000-0000-0000-0000-000000000000").asLong(),
-				"1,000 credits at sign-up, once");
+		assertEquals(10_000L * 1000, available.get("00000000-0000-0000-0000-000000000000").asLong(),
+				"10,000 credits at sign-up, once");
 		String other = json("POST", "/users", "{\"owner\":\"someone\"}").get("userId").asString();
 		JsonNode none = get("/users/" + other + "/balances").get("available");
 		assertTrue(none == null || none.size() == 0, "only a play account gets credits");

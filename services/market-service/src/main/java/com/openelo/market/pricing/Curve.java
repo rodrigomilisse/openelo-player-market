@@ -22,8 +22,8 @@ final class Curve implements QuoteComponent {
 	// the price of a player nobody holds: 2 credits, shown as a 2M value (ADR-0023, placeholder)
 	static final long START = Math.multiplyExact(2, PRICE_UNIT);
 
-	// at the reference market size each part raises the price by 0.1 credit (ADR-0023, placeholder)
-	static final long SLOPE_AT_REFERENCE = Math.divideExact(PRICE_UNIT, 10);
+	// at the reference market size (one user's grant) each part raises the price by 1 credit (ADR-0023)
+	static final long SLOPE_AT_REFERENCE = PRICE_UNIT;
 
 	private final ShareService shareService;
 

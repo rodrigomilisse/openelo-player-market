@@ -36,13 +36,16 @@ Those credits left the market for good and never funded dividends.
 2. **One affine curve, its slope scaled by the money in the market.**
 
    ```
-   price(position) = start + slope_ref × (credits_ref ÷ credits_at_last_payout) × position
+   price(position) = start + slope_ref × (credits_ref ÷ credits_in_market) × position
    ```
 
-   - `credits_at_last_payout` is every credit the treasury has issued and not taken back (wallets,
-     escrow, the dividend pool), recorded by each dividend run in `dividend_runs.credits_in_market`.
-     The slope is therefore constant for a whole day and changes once, when the payout commits.
-     Before the first recorded run it equals `credits_ref`.
+   - `credits_in_market` is every credit the treasury has issued and not taken back (wallets,
+     escrow, the dividend pool), read live from the treasury's balance. Trading never changes it;
+     only grants and withdrawals do, so the slope changes exactly when someone joins. With no money in
+     the market yet it equals `credits_ref`.
+   - `credits_ref` is one user's grant, so the curve works from the first user: alone, a user can put
+     all of his grant into a star and push his value to 130M; the moment a second user joins, the
+     slope halves, the star's value shows 66M, and the newcomer can mint him there.
    - The same share of the market's money on a player gives the same price at any size. Growth turns
      into more parts at the same price, not higher prices, so values keep one level and a latecomer
      joins on the same footing as an early user of a smaller market.
@@ -64,22 +67,26 @@ Those credits left the market for good and never funded dividends.
 
 | Constant | Value | Where |
 |---|---|---|
+| Sign-up grant | 10,000 credits | `openelo.play.start-credits` |
 | `start` | 2 credits (shown as 2M) | `Curve.START` |
-| `slope_ref` | 0.1 credit per part | `Curve.SLOPE_AT_REFERENCE` |
-| `credits_ref` | 1,000,000 credits | `openelo.curve.reference-credits` |
+| `slope_ref` | 1 credit per part | `Curve.SLOPE_AT_REFERENCE` |
+| `credits_ref` | 10,000 credits (one grant) | `openelo.curve.reference-credits` |
 | Heat rate | 0.1% per part minted in 30 days, at the reference size | `Heat.HEAT_RATE_AT_REFERENCE` |
 
-At the reference size, a star reaches 250M (250 credits a part) after about 2,480 parts and about
-312,000 credits of minting; one 1,000-credit grant takes an unheld player to about 14M.
+With N users, the slope is 1 ÷ N credits per part. A lone user's whole grant buys 128 parts of a fresh
+player (with heat and the 10% fee) and takes him to 130M. In a market of N users, any player holding
+the same share of all money shows the same value.
 
 ## Consequences
 
 + Values keep one level as the market grows; ratios come from payouts.
 + Latecomers are not priced out.
 + Every mint credit funds dividends, as ADR-0019 decision 5 intended.
-+ The slope changes only at payout time and is computable by anyone from `dividend_runs`.
-− Each payout lowers every mint price slightly when money has grown. A player's price holds only if
-  new money actually comes in; accounts that sign up and never trade pull the level down.
++ The slope is computable by anyone from the treasury's balance and changes only when money joins or leaves.
+− Each sign-up lowers every mint price slightly. A player's price holds only if new money actually
+  comes in; accounts that sign up and never trade pull the level down.
+− A newcomer can only pull a pumped price down by minting at the lower ceiling or by not buying from
+  the pumper. Pushing a price below that needs short selling (ADR-0021 part B).
 − A small market is jumpy: one user's grant is a large share of all money.
 − Fake sign-ups both mint free money and flatten every curve. Sign-up must be protected either way.
 − Order prices are no longer exact multiples of the price unit; rounding is per component.
@@ -90,6 +97,8 @@ At the reference size, a star reaches 250M (250 credits a part) after about 2,48
 
 - **A fixed curve.** Simplest, but the level grows with the square root of the money, and latecomers
   mint ever higher.
+- **Reading the money once a day, at the dividend payout.** Steadier quotes, but a newcomer would wait
+  up to a day before a pumped price came down.
 - **Tying a target value to a share of the money** (for example "2% of all credits puts a star at
   250M"). Equivalent in effect, but it hides the constant behind a guess about trader behaviour.
 - **Exponential or flat-floor curves.** Exponential drifts one-for-one with money and is not exact in

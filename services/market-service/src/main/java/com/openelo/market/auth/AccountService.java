@@ -63,7 +63,7 @@ public class AccountService {
 	private final Map<String, long[]> failures = new ConcurrentHashMap<>();
 
 	AccountService(JdbcClient jdbc, SignUp signUp, BankService bank,
-			@Value("${openelo.play.start-credits:1000}") long playStartCredits) {
+			@Value("${openelo.play.start-credits:10000}") long playStartCredits) {
 		this.jdbc = jdbc;
 		this.signUp = signUp;
 		this.bank = bank;
