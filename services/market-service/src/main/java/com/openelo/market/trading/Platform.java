@@ -49,7 +49,7 @@ public class Platform {
 		return accountId;
 	}
 
-	/** Collects every mint and trade fee; its balance is what dividends pay out of. */
+	/** Collects every credit paid to mint and every trade fee; its balance is what dividends pay out of. */
 	public Id<IAccount> getPoolAccountId() {
 		return poolAccountId;
 	}

@@ -1,5 +1,7 @@
 package com.openelo.market.pricing;
 
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,38 +16,46 @@ final class Heat implements QuoteComponent {
 
 	private static final Duration WINDOW = Duration.ofDays(30);
 
-	// heat is an integer in which HEAT_SCALE means 100%; every price is a multiple of
-	// Curve.PRICE_UNIT, so removing the scale from a price times a heat is exact
+	// heat is a number in which HEAT_SCALE means 100%
 	private static final long HEAT_SCALE = Curve.PRICE_UNIT;
 
-	// each share adds 0.1% of heat, written as a division of the price unit so the rate stays an
-	// integer
-	private static final long HEAT_RATE = Math.divideExact(Curve.PRICE_UNIT, 1000);
+	// at the reference market size each share minted in the window adds 0.1% of heat. Scaled by
+	// reference ÷ current like the curve's slope (ADR-0023): a bigger market mints more parts of a
+	// player for the same share of its money, so each part must add proportionally less heat.
+	private static final long HEAT_RATE_AT_REFERENCE = Math.divideExact(Curve.PRICE_UNIT, 1000);
 
 	private final ShareService shareService;
 
-	private final Curve curve;
+	private final MarketScale scale;
 
 	private final Clock clock;
 
-	Heat(ShareService shareService, Curve curve, Clock clock) {
+	Heat(ShareService shareService, MarketScale scale, Clock clock) {
 		this.shareService = shareService;
-		this.curve = curve;
+		this.scale = scale;
 		this.clock = clock;
 	}
 
 	// TODO revisit how the heat is calculated (see the pricing README)
-	// Naturally: every share pays its price times its heat, which is HEAT_RATE
-	// for each share
-	// before it (the ones minted inside the window plus the ones ahead of it in the
-	// same order),
-	// out of HEAT_SCALE.
+	// Naturally: every share pays its price times its heat, out of HEAT_SCALE. A share's heat is
+	// HEAT_RATE_AT_REFERENCE × reference ÷ current for each share before it (the ones minted inside the
+	// window plus the ones ahead of it in the same order). With every price written as
+	// (price × current), the premium is
+	//   HEAT_RATE_AT_REFERENCE × reference × Σ (price × current) × (recent + i) ÷ (current² × HEAT_SCALE),
+	// summed exactly and rounded up once.
 	@Override
 	public long walkUp(Id<IAsset> share, long shareAmount) {
 		long recentShares = shareService.getMintedSince(share, currentWindowStart());
-		long firstHeat = Math.multiplyExact(recentShares, HEAT_RATE);
-		long scaledPremium = curve.sumPricesTimesHeat(share, shareAmount, firstHeat, HEAT_RATE);
-		return Math.divideExact(scaledPremium, HEAT_SCALE);
+		long supply = shareService.getSupply(share);
+		return premium(supply, shareAmount, recentShares, scale.factor());
+	}
+
+	static long premium(long supply, long shareAmount, long recentShares, MarketScale.Factor factor) {
+		BigInteger current = BigInteger.valueOf(factor.current());
+		BigInteger numerator = BigInteger.valueOf(HEAT_RATE_AT_REFERENCE).multiply(BigInteger.valueOf(factor.reference()))
+				.multiply(Curve.scaledSumTimesIndex(supply, shareAmount, recentShares, factor));
+		BigInteger denominator = current.multiply(current).multiply(BigInteger.valueOf(HEAT_SCALE));
+		return Curve.divide(numerator, denominator, RoundingMode.CEILING);
 	}
 
 	// redeem pays the base curve only (ADR-0010 §5)

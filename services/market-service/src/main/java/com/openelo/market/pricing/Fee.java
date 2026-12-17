@@ -8,8 +8,8 @@ import com.openelo.market.common.Id;
 @Component
 final class Fee implements QuoteComponent {
 
-	// the fee is an integer out of FEE_SCALE; every base cost is a multiple of
-	// Curve.PRICE_UNIT, so taking the rate of it is exact
+	// the fee is an integer out of FEE_SCALE, rounded up (ADR-0023: base costs are no longer
+	// multiples of the price unit)
 	private static final long FEE_SCALE = Curve.PRICE_UNIT;
 
 	// 10% of the scale, written as a division of the price unit so the rate stays an integer
@@ -26,7 +26,7 @@ final class Fee implements QuoteComponent {
 	public long walkUp(Id<IAsset> share, long shareAmount) {
 		long baseCost = curve.walkUp(share, shareAmount);
 		long scaledFee = Math.multiplyExact(baseCost, FEE_RATE);
-		return Math.divideExact(scaledFee, FEE_SCALE);
+		return Math.ceilDiv(scaledFee, FEE_SCALE);
 	}
 
 	// no fee on redeem (ADR-0010 §6)

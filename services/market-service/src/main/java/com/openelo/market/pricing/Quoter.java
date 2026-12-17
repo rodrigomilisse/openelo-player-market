@@ -14,16 +14,33 @@ public final class Quoter {
 	// credits are stored in units this fine: 1 credit = CREDIT_UNIT units in every amount
 	public static final long CREDIT_UNIT = Curve.PRICE_UNIT;
 
+	// A player's shown value is his marginal price × VALUE_PARTS, the same number for every player, so
+	// values compare as prices do (ADR-0023). A display convention: supply is not capped at it.
+	public static final long VALUE_PARTS = 1_000_000;
+
 	private final ShareService shareService;
 
 	private final List<QuoteComponent> components;
 
 	private final TradeFee tradeFee;
 
-	Quoter(ShareService shareService, List<QuoteComponent> components, TradeFee tradeFee) {
+	private final Curve curve;
+
+	Quoter(ShareService shareService, List<QuoteComponent> components, TradeFee tradeFee, Curve curve) {
 		this.shareService = shareService;
 		this.components = components;
 		this.tradeFee = tradeFee;
+		this.curve = curve;
+	}
+
+	// the base curve price of the next share, before heat and fee
+	public long marginalPrice(Id<IAsset> share) {
+		return curve.marginalPrice(share);
+	}
+
+	// the player's shown value in ledger units: marginal price × VALUE_PARTS
+	public long value(Id<IAsset> share) {
+		return Math.multiplyExact(marginalPrice(share), VALUE_PARTS);
 	}
 
 	public Quote quoteMint(Id<IAsset> share, long shareAmount) {

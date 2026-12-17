@@ -47,8 +47,8 @@ public class MarketReads {
 
 	// What the first share of a player nobody holds costs: every player starts at the same price
 	// (ADR-0019 decision 1). Quoted on a share opened in a transaction that is rolled back, so it is
-	// exactly what the curve would charge and leaves nothing behind. The constants are fixed while the
-	// service runs, so it is computed once.
+	// exactly what the curve would charge and leaves nothing behind. At supply 0 the price is the start
+	// price whatever the market's size (ADR-0023 scales only the slope), so it is computed once.
 	public long firstMintPrice() {
 		Long price = firstMintPrice;
 		if (price == null) {
@@ -69,7 +69,7 @@ public class MarketReads {
 	}
 
 	public record ShareRow(UUID shareId, String playerId, Instant listedAt, long supply, long mintPrice, Long redeemPrice,
-			Long bestBid, Long bestAsk, Long lastPrice, Instant lastTradeAt, int holders) {
+			Long bestBid, Long bestAsk, Long lastPrice, Instant lastTradeAt, int holders, long value) {
 	}
 
 	public record Level(long price, long shares, int orders) {
@@ -169,7 +169,8 @@ public class MarketReads {
 			Object[] l = last.get(share);
 			rows.add(new ShareRow(share, rs.getString(2), rs.getTimestamp(3).toInstant(), supply, nextMint(share),
 					nextRedeem(share, supply), b[0] == 0 ? null : b[0], b[1] == 0 ? null : b[1],
-					l == null ? null : (Long) l[0], l == null ? null : (Instant) l[1], holders.getOrDefault(share, 0)));
+					l == null ? null : (Long) l[0], l == null ? null : (Instant) l[1], holders.getOrDefault(share, 0),
+					quoter.value(new Id<IAsset>(share))));
 		});
 		return rows;
 	}

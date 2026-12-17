@@ -1,5 +1,6 @@
 package com.openelo.market.pricing;
 
-// backing stays in the share's pool and pays redeems; revenue goes to the platform
+// backing is the base curve price, revenue the heat and the mint fee. With no redemption (ADR-0021)
+// both go to the dividend pool (ADR-0023); the split is kept for quotes and history.
 public record Quote(long backing, long revenue) {
 }

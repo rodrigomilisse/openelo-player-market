@@ -27,14 +27,18 @@ public class Mint extends ATransaction<Mint> {
 
 		this.postings = new ArrayList<>(4);
 
-		Id<IAccount> poolAccount = shareService.getPoolAccountId(playerShare);
-		Posting backingToPool = new Posting(userAccount, poolAccount, quote.backing(), platform.getCreditsId());
-		Posting revenueToPlatform = new Posting(userAccount, platform.getPoolAccountId(), quote.revenue(),
+		// The share's own account issues the shares (its share balance is minus the supply). The credits
+		// all go to the dividend pool: with no redemption (ADR-0021) nothing would ever pay them out of the
+		// share's account, so keeping the base price there took it out of the market for good (ADR-0023).
+		Id<IAccount> shareAccount = shareService.getPoolAccountId(playerShare);
+		Posting backingToPool = new Posting(userAccount, platform.getPoolAccountId(), quote.backing(),
 				platform.getCreditsId());
-		Posting sharesToUser = new Posting(poolAccount, userAccount, shareAmount, playerShare);
+		Posting revenueToPool = new Posting(userAccount, platform.getPoolAccountId(), quote.revenue(),
+				platform.getCreditsId());
+		Posting sharesToUser = new Posting(shareAccount, userAccount, shareAmount, playerShare);
 
 		this.postings.add(backingToPool);
-		this.postings.add(revenueToPlatform);
+		this.postings.add(revenueToPool);
 		this.postings.add(sharesToUser);
 	}
 }

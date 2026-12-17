@@ -77,7 +77,10 @@ class MarketReadEndpointsTests {
 		JsonNode quote = get("/curve/shares/" + share + "/quote?side=BUY&amount=5");
 		long total = quote.get("total").asLong();
 		assertEquals(total, quote.get("backing").asLong() + quote.get("revenue").asLong());
+		double poolBefore = get("/dividends/pool").get("balance").asDouble();
 		json("POST", "/curve/mint", "{\"userId\":\"" + seller + "\",\"shareAmount\":5,\"playerShare\":\"" + share + "\"}");
+		assertEquals(poolBefore + total / 1000.0, get("/dividends/pool").get("balance").asDouble(), 1e-9,
+				"every credit paid to mint goes to the dividend pool (ADR-0023)");
 		assertEquals(5, get("/curve/shares/" + share + "/supply").get("supply").asLong());
 		// no redemption: the curve never buys shares back, whatever the amount
 		assertEquals(410, send("GET", "/curve/shares/" + share + "/quote?side=SELL&amount=1", null).statusCode());
@@ -101,6 +104,9 @@ class MarketReadEndpointsTests {
 		assertEquals(5, row.get("supply").asLong());
 		assertEquals(120000, row.get("lastPrice").asLong());
 		assertEquals(2, row.get("holders").asInt());
+		long value = row.get("value").asLong();
+		assertEquals(0, value % 1_000_000, "value is the marginal price × 1,000,000");
+		assertTrue(value > 2_000L * 1_000_000, "above an unheld player's 2M once parts are minted");
 
 		JsonNode prices = get("/market/shares/" + share + "/prices");
 		assertEquals("trade", prices.get(0).get("kind").asString());
@@ -137,6 +143,7 @@ class MarketReadEndpointsTests {
 		assertEquals(400, send("GET", "/curve/shares/" + share + "/quote?side=UP&amount=1", null).statusCode());
 		JsonNode config = get("/market/config");
 		assertEquals(1000, config.get("creditUnit").asLong());
-		assertEquals(110000, config.get("firstMintPrice").asLong(), "100 credits on the bare curve plus the 10% mint fee");
+		assertEquals(2200, config.get("firstMintPrice").asLong(), "2 credits on the bare curve plus the 10% mint fee");
+		assertEquals(1_000_000, config.get("valueParts").asLong());
 	}
 }
