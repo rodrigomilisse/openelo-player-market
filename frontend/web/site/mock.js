@@ -385,7 +385,9 @@ function held() {   // how many shares fans hold in each player, and the total E
 /* What the reader can change in the projection: pool balance, share of it paid each day, and a rating move for their own players. */
 const dailyPayout = (o = {}) => (o.balance == null && o.drain == null && live) ? live.payout : (o.balance ?? (live ? live.balance : POOL.balance)) * (o.drain ?? (live ? live.drain : POOL.drain));
 // With the real pool, a share you add joins the total: nobody holding the player must not divide by (nearly) nothing.
-export const payoutPerShare = (rating, extraWeight = 0) => round2(dailyPayout() * weightOf(rating) / (totalHeld(extraWeight) + (live ? weightOf(rating) : 0)) * 100) / 100;
+/* What one more share of a player pays a day: his weight over everything held, the reader's own holdings included
+   (leaving them out made a share look as if it took the whole pool for anyone who holds most of the weight). */
+export const payoutPerShare = (rating, extraWeight = live ? live.myWeight : 0) => round2(dailyPayout() * weightOf(rating) / (totalHeld(extraWeight) + (live ? weightOf(rating) : 0)) * 100) / 100;
 
 function marketOf(p) {
   const prices = p.price.map((x) => x.price);

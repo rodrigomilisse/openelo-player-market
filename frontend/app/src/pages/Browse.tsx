@@ -3,7 +3,7 @@ import { Chart } from '../components/Chart';
 import { Badge, Change, Crest, Segmented, Sheet } from '../components/ui';
 import { Back } from '../components/Back';
 import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, loadInactive, marketIsReal, supportsInactive } from '../lib/data';
-import { day, int, MINUS, ordinal, signedInt, marketValue, payYield, pctDay } from '../lib/format';
+import { day, int, MINUS, ordinal, signedInt, marketValue, payYield, pctYear } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { href, navigate, rankingsHash, slug } from '../lib/router';
 import { useWallet } from '../lib/store';
@@ -46,7 +46,7 @@ type What = 'players' | 'clubs' | 'leagues';
 // What the table can be sorted by: label, value, and the order of a first click (text and age go up, numbers go down).
 const SORTS: Record<string, [string, (p: any) => number | string, 'asc' | 'desc']> = {
   rating: ['OpenElo', (p) => p.rating, 'desc'], week: ['Last match', (p) => p.week, 'desc'], season: ['This season', (p) => p.season, 'desc'], age: ['Age', (p) => p.age ?? 99, 'asc'],
-  price: ['Market value', (p) => p.mv, 'desc'], value: ['Pays a day, % of price', (p) => p.yld ?? -1, 'desc'], rising: ['Price rising this week', (p) => p.priceWeek, 'desc'],
+  price: ['Market value', (p) => p.mv, 'desc'], value: ['Pays a year, % of price', (p) => p.yld ?? -1, 'desc'], rising: ['Price rising this week', (p) => p.priceWeek, 'desc'],
   name: ['Name', (p) => p.name, 'asc'], club: ['Club', (p) => p.club, 'asc'],
 };
 const cmp = (a: number | string, b: number | string) => (typeof a === 'string' ? a.localeCompare(String(b)) : a - (b as number));
@@ -106,14 +106,14 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
         <p className="small muted">{int(list.length)} {list.length === 1 ? 'player' : 'players'}{marketIsReal ? '. Play credits.' : '. Prices are simulated on play credits.'} Click a column to sort by it; click again to reverse.</p>
         {list.length === 0 ? <p className="empty">{watched ? 'You’re not watching anyone yet. Open a player and press Watch to follow him here.' : mine ? 'You don’t hold any shares yet. Open a player to buy some.' : 'No player matches these filters. Clear one to see more.'}</p> : (
           <div style={{ overflowX: 'auto' }}><table>
-            <thead><tr><th>#</th><Th k="name">Player</Th><Th k="club" className="hide-phone">Club</Th><Th k="rating" className="num">OpenElo</Th><Th k="week" className="num hide-phone">Last match</Th><Th k="season" className="num hide-phone">Season</Th><Th k="age" className="num hide-phone">Age</Th><Th k="price" className="num">Market value</Th><Th k="value" className="num"><span title="What one share pays a day, as a percentage of what a share costs to buy now">Pays a day</span></Th></tr></thead>
+            <thead><tr><th>#</th><Th k="name">Player</Th><Th k="club" className="hide-phone">Club</Th><Th k="rating" className="num">OpenElo</Th><Th k="week" className="num hide-phone">Last match</Th><Th k="season" className="num hide-phone">Season</Th><Th k="age" className="num hide-phone">Age</Th><Th k="price" className="num">Market value</Th><Th k="value" className="num"><span title="What one share pays in a year at today's figures, as a percentage of what a share costs to buy now">Pays a year</span></Th></tr></thead>
             <tbody>{list.slice(0, limit).map((p: any, i: number) => (
               <tr key={p.id} className={`row ${p.active === false ? 'inactive' : ''}`} onClick={go(href.player(p.id))}>
                 <td className="faint">{p.active === false ? '\u2013' : sort === 'rating' && dir === 'desc' && !q && !league && !club && !pos && !age && !watched && !mine ? p.rank : i + 1}</td>
                 <td><a href={href.player(p.id)}>{p.name}</a>{p.active === false && <span className="tag">Inactive</span>}<span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, <Crest name={p.club} />{p.club}</span></span></td>
                 <td className="hide-phone muted"><a href={href.club(p.clubId)}><Crest name={p.club} />{p.club}</a></td>
                 <td className="num rating">{int(p.rating)}</td><td className="num hide-phone"><Change v={p.week} fmt={signedInt} /></td><td className="num hide-phone"><Change v={p.season} fmt={signedInt} /></td>
-                <td className="num hide-phone">{p.age ?? '\u2013'}</td><td className="num">{marketValue(p.mv)}</td><td className="num rating">{pctDay(p.yld)}</td>
+                <td className="num hide-phone">{p.age ?? '\u2013'}</td><td className="num">{marketValue(p.mv)}</td><td className="num rating">{pctYear(p.yld)}</td>
               </tr>))}</tbody>
           </table></div>)}
         {list.length > limit && <button type="button" className="btn press" style={{ alignSelf: 'center' }} onClick={() => setLimit((l) => l + 120)}>Show more players</button>}

@@ -4,7 +4,7 @@ import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Badge, Change, Crest, HoldButton, Segmented, Sheet, useToast } from '../components/ui';
 import { getBook, getPlayer, getPool, getQuote, marketIsReal, marketOf, refreshData } from '../lib/data';
-import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money, payYield, pctDay, buyPriceOf } from '../lib/format';
+import { credits, day, dayYear, int, MINUS, ordinal, shares as fmtShares, signedCredits, signedInt, toCents, money, payYield, pctYear, buyPriceOf } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { PlayerLab } from './PlayerLab';
 import { href } from '../lib/router';
@@ -138,7 +138,7 @@ export function Player({ id }: { id: string }) {
       </div>
       <div className="pick"><Segmented full label="Side" value={side} onChange={setSide} options={[{ value: 'player', label: 'The player' }, { value: 'share', label: 'The share' }]} /></div>
       <div className={`halves ${side === 'share' ? 'show-share' : ''}`}>
-        <p className="bridge">His rating sets what a share pays: <b>{(book.payoutDay ?? 0).toFixed(4)}</b> credits a day, <b>{pctDay(payYield(book.payoutDay, buyPriceOf(book)))}</b> of today’s buy price, from one pool shared by every player</p>
+        <p className="bridge">His rating sets what a share pays: <b>{(book.payoutDay ?? 0).toFixed(4)}</b> credits a day, that is <b>{pctYear(payYield(book.payoutDay, buyPriceOf(book)))}</b> of today’s buy price a year, from one pool shared by every player</p>
         <section className="half player" aria-labelledby="t-player">
           <div>
             <h2 className="lab" id="t-player">{live ? 'The player, OpenElo' : `OpenElo on ${dayYear(dates[k])}`}</h2>

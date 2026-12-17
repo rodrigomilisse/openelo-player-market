@@ -4,7 +4,7 @@ import { Chart } from '../components/Chart';
 import { Live } from '../components/Live';
 import { Change, Segmented, Sheet, useToast } from '../components/ui';
 import { getMarket, getPool, getProjection, marketOf } from '../lib/data';
-import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents, payYield, pctDay } from '../lib/format';
+import { credits, day, int, money, shares as fmtShares, signedMoney, stamp, toCents, payYield, pctYear } from '../lib/format';
 import { href, navigate } from '../lib/router';
 import { cancelOrder, checkOrders, useWallet, type Wallet } from '../lib/store';
 
@@ -149,14 +149,14 @@ export function Portfolio() {
         {rows.length === 0 ? (
           <><div className="cashline"><span>Credits</span><span>{money(w.cents)}</span></div><p className="empty">You don’t hold anyone yet. <a className="link" href={href.rankings}>Find players</a> and back your first one.</p></>
         ) : (
-          <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Paid</th><th className="num hide-phone">Price now</th><th className="num" title="What one share pays a day, as a percentage of what a share costs to buy now">Pays a day</th><th className="num">Worth</th><th className="num hide-phone">Gain</th><th className="num hide-phone">Dividends so far</th><th className="num">Next payout</th></tr></thead>
+          <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Player</th><th className="num">Shares</th><th className="num hide-phone">Paid</th><th className="num hide-phone">Price now</th><th className="num" title="What one share pays in a year at today's figures, as a percentage of what a share costs to buy now">Pays a year</th><th className="num">Worth</th><th className="num hide-phone">Gain</th><th className="num hide-phone">Dividends so far</th><th className="num">Next payout</th></tr></thead>
             <tbody>{shown.map((r) => { const pr = proj.rows.find((x: any) => x.id === r.id); return (
               <tr key={r.id} className="row" onClick={() => navigate(href.player(r.id))}>
                 <td><a href={href.player(r.id)}>{r.m?.name}</a><span className="tiny faint" style={{ display: 'block' }}>{r.m?.club}, OpenElo {int(r.m?.rating ?? 0)}</span></td>
                 <td className="num">{int(r.shares)}</td>
                 <td className="num hide-phone muted">{r.costCents ? money(Math.round(r.costCents / r.shares)) : '–'}</td>
                 <td className="num hide-phone">{credits(r.m?.price ?? 0)}</td>
-                <td className="num rating">{pctDay(payYield(r.m?.payoutDay, r.m?.buyPrice))}</td>
+                <td className="num rating">{pctYear(payYield(r.m?.payoutDay, r.m?.buyPrice))}</td>
                 <td className="num">{money(r.value)}</td>
                 <td className="num hide-phone">{r.costCents ? <Change v={(r.value - r.costCents) / 100} fmt={(v) => signedMoney(toCents(v))} /> : '–'}</td>
                 <td className="num hide-phone rating">{money(r.dividendsCents ?? 0)}</td>

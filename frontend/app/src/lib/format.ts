@@ -29,11 +29,12 @@ export const arrow = (n: number): string => (n > 0 ? '↑' : n < 0 ? '↓' : '')
 export const credits = (n: number): string => money(toCents(n));
 /* Market value (ADR-0023): a player's share of the money in the market × its fixed total, short: 2.5M, 210M, 1.2B. */
 const COMPACT = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
-/* What a share pays a day as a percentage of what one costs to buy now (the cheaper of a fan's ask and a new share). */
+/* What a share pays in a year (its daily payout × 365, at today's figures) as a percentage of what one costs to buy now
+   (the cheaper of a fan's ask and a new share). */
 const PCT = new Intl.NumberFormat('en-GB', { maximumSignificantDigits: 3 });
 export const payYield = (payoutDay: number | null | undefined, buyPrice: number | null | undefined): number | null =>
-  payoutDay != null && buyPrice != null && buyPrice > 0 && Number.isFinite(buyPrice) ? (payoutDay / buyPrice) * 100 : null;
-export const pctDay = (v: number | null): string => (v == null ? '\u2013' : `${PCT.format(v)}%`);
+  payoutDay != null && buyPrice != null && buyPrice > 0 && Number.isFinite(buyPrice) ? (payoutDay * 365 / buyPrice) * 100 : null;
+export const pctYear = (v: number | null): string => (v == null ? '\u2013' : `${PCT.format(v)}%`);
 export const buyPriceOf = (b: any): number => b?.buyPrice ?? Math.min(b?.asks?.[0]?.price ?? Infinity, b?.newShare ?? Infinity, b?.price ?? Infinity);
 export const marketValue = (n: number | null | undefined): string => (n == null ? '\u2013' : COMPACT.format(n));
 export const signedCredits = (n: number): string => signedMoney(toCents(n));
