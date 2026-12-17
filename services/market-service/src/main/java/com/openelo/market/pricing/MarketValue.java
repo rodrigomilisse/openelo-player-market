@@ -8,27 +8,26 @@ import org.springframework.context.annotation.Configuration;
 //
 // The whole market is worth TOTAL_VALUE. A part of a player who holds all the money costs WHOLE_PRICE,
 // so a player's shown value is his part price × (TOTAL_VALUE ÷ WHOLE_PRICE). A player nobody backs
-// shows FLOOR_VALUE: his part price never falls below FLOOR_VALUE ÷ that ratio.
+// costs FLOOR_PRICE a part, 0.01 credits, and shows FLOOR_PRICE × that ratio.
 @Configuration
 public class MarketValue {
 
 	/**
-	 * A part of a player who holds all the money: 100 credits (ledger units), so one user's 10,000-credit
-	 * grant buys 100 parts of the whole market and can be split across many players.
+	 * A part of a player who holds all the money: 320 credits (ledger units). The size of a part is
+	 * chosen so that the floor is 0.01 credits and an 80B market shows 2.5M for a player nobody backs.
 	 */
-	public static final long WHOLE_PRICE = Math.multiplyExact(100, Curve.PRICE_UNIT);
+	public static final long WHOLE_PRICE = Math.multiplyExact(320, Curve.PRICE_UNIT);
+
+	/** The cheapest part: 0.01 credits. */
+	public static final long FLOOR_PRICE = Curve.PRICE_UNIT / 100;
 
 	private final long totalValue;
 
-	private final long floorValue;
-
-	MarketValue(@Value("${openelo.market.total-value:80000000000}") long totalValue,
-			@Value("${openelo.market.floor-value:2400000}") long floorValue) {
+	MarketValue(@Value("${openelo.market.total-value:80000000000}") long totalValue) {
 		if (totalValue % WHOLE_PRICE != 0) {
 			throw new IllegalArgumentException("openelo.market.total-value must be a multiple of " + WHOLE_PRICE);
 		}
 		this.totalValue = totalValue;
-		this.floorValue = floorValue;
 	}
 
 	/** Shown value of one ledger unit of part price. */
@@ -47,7 +46,6 @@ public class MarketValue {
 
 	@Bean
 	Proportional proportional() {
-		long floor = Math.max(1, Math.ceilDiv(floorValue, valuePerUnit()));
-		return new Proportional(WHOLE_PRICE, floor);
+		return new Proportional(WHOLE_PRICE, FLOOR_PRICE);
 	}
 }

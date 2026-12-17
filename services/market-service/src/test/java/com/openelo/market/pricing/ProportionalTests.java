@@ -12,16 +12,17 @@ import com.openelo.market.pricing.Proportional.State;
 // ADR-0023: the mint price proportional to the money in a player, with no database.
 class ProportionalTests {
 
-	private static final long WHOLE = 100_000, FLOOR = 3; // 100 credits, 0.003 credits
+	private static final long WHOLE = 320_000, FLOOR = 10; // 320 credits, 0.01 credits
 
 	private final Proportional p = new Proportional(WHOLE, FLOOR);
 
-	private final MarketValue values = new MarketValue(80_000_000_000L, 2_400_000);
+	private final MarketValue values = new MarketValue(80_000_000_000L);
 
 	@Test
 	void theConstantsMatchTheShownValues() {
-		assertEquals(800_000, values.valuePerUnit(), "a ledger unit of part price shows as 800k");
-		assertEquals(FLOOR, values.proportional().floor(), "a player nobody backs shows 2.4M");
+		assertEquals(250_000, values.valuePerUnit(), "a ledger unit of part price shows as 250k");
+		assertEquals(FLOOR, values.proportional().floor(), "a player nobody backs costs 0.01 credits");
+		assertEquals(2_500_000, values.value(FLOOR), "and shows 2.5M");
 		assertEquals(80_000_000_000L, values.value(WHOLE), "a part of the whole market shows the whole market");
 	}
 
@@ -29,7 +30,7 @@ class ProportionalTests {
 	void aPlayerAloneInTheMarketIsTheWholeMarket() {
 		State alone = new State(0, 0, 0);
 		assertEquals(WHOLE, p.marginalPrice(alone));
-		assertEquals(10_000_000, p.cost(alone, 100), "one user's 10,000 credits buy 100 parts of him");
+		assertEquals(10_240_000, p.cost(alone, 32), "32 parts of him cost 10,240 credits");
 	}
 
 	@Test
@@ -69,7 +70,7 @@ class ProportionalTests {
 	@Test
 	void theFloorPartIsCounted() {
 		State unbacked = new State(0, 1_000_000_000, 0);
-		assertEquals(0, new BigDecimal(30).compareTo(p.parts(unbacked, 90)), "90 units at the floor of 3 buy 30 parts");
+		assertEquals(0, new BigDecimal(9).compareTo(p.parts(unbacked, 90)), "90 units at the floor of 10 buy 9 parts");
 	}
 
 	@Test

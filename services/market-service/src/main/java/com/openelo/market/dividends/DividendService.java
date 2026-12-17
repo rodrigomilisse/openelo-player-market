@@ -79,7 +79,7 @@ public class DividendService {
 	DividendService(JdbcClient jdbc, Ledger ledger, Platform platform, MarketTransactionRepository transactions,
 			TransactionTemplate tx, @Value("${openelo.ratings.url:http://rating-api:8082}") String ratingsUrl,
 			@Value("${openelo.dividends.daily-rate:0.0035}") double dailyRate,
-			@Value("${openelo.dividends.rating-scale:96}") double scale, MarketMoney marketMoney) {
+			@Value("${openelo.dividends.rating-scale:128}") double scale, MarketMoney marketMoney) {
 		this.marketMoney = marketMoney;
 		this.jdbc = jdbc;
 		this.ledger = ledger;

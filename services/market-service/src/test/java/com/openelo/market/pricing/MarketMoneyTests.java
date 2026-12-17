@@ -71,7 +71,7 @@ class MarketMoneyTests {
 
 		long pa = price(a), pb = price(b);
 		assertTrue(Math.abs(pa - 3 * pb) <= 3, "three times the money, three times the price: " + pa + " and " + pb);
-		assertEquals(3, price(nobody), "a player nobody backs is on the floor");
+		assertEquals(10, price(nobody), "a player nobody backs is on the floor");
 
 		snapshot(Map.of(a.value(), pa / 10)); // holders offer A at a tenth of his mint price
 		long after = price(a);

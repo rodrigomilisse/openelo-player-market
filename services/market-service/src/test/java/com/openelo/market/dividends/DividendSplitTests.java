@@ -15,7 +15,7 @@ import com.openelo.market.dividends.DividendService.Rated;
 // The split of one day's payout, with no database: weights, inactive players, rounding.
 class DividendSplitTests {
 
-	private final DividendService service = new DividendService(null, null, null, null, null, "http://none", 0.0035, 96, null);
+	private final DividendService service = new DividendService(null, null, null, null, null, "http://none", 0.0035, 128, null);
 
 	private static Holding held(String player, long shares) {
 		return new Holding(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), player, shares);
@@ -25,9 +25,9 @@ class DividendSplitTests {
 	void ninetySixRatingPointsDoubleAShare() {
 		Holding low = held("low", 1), high = held("high", 1);
 		var plan = service.split(1_000_000, 3_000, List.of(low, high),
-				Map.of("low", new Rated(1500, true), "high", new Rated(1596, true)));
+				Map.of("low", new Rated(1500, true), "high", new Rated(1628, true)));
 		assertEquals(1_000, plan.amounts().get(low), "the weaker player earns a third");
-		assertEquals(2_000, plan.amounts().get(high), "96 points up earns twice as much per share");
+		assertEquals(2_000, plan.amounts().get(high), "128 points up earns twice as much per share");
 	}
 
 	@Test

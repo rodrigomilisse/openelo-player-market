@@ -105,8 +105,8 @@ class MarketReadEndpointsTests {
 		assertEquals(120000, row.get("lastPrice").asLong());
 		assertEquals(2, row.get("holders").asInt());
 		long value = row.get("value").asLong();
-		assertEquals(0, value % 800_000, "value is the cheapest resting sell × 800,000 (ADR-0023)");
-		assertTrue(value >= 2_400_000, "never below a player nobody backs");
+		assertEquals(0, value % 250_000, "value is the cheapest resting sell × 250,000 (ADR-0023)");
+		assertTrue(value >= 2_500_000, "never below a player nobody backs");
 
 		JsonNode prices = get("/market/shares/" + share + "/prices");
 		assertEquals("trade", prices.get(0).get("kind").asString());
@@ -144,9 +144,9 @@ class MarketReadEndpointsTests {
 		JsonNode config = get("/market/config");
 		assertEquals(1000, config.get("creditUnit").asLong());
 		long first = config.get("firstMintPrice").asLong();
-		assertTrue(first >= 3 && first <= 100_000 * 12 / 10,
+		assertTrue(first >= 10 && first <= 320_000 * 12 / 10,
 				"between a player nobody backs and the whole market, plus fee and heat: " + first);
-		assertEquals(800_000, config.get("valuePerUnit").asLong());
+		assertEquals(250_000, config.get("valuePerUnit").asLong());
 		assertEquals(80_000_000_000L, config.get("totalValue").asLong());
 	}
 }

@@ -2,8 +2,8 @@
 
 - **Status**: Accepted (owner, 2026-12-17). Built in `market-service`; the constants are placeholders.
   Replaces the bonding curve of ADR-0009 and ADR-0010 decision 1 (shape), amends ADR-0010 decisions
-  5 and 6 (rounding, where mint credits go) and ADR-0019 decision 5 (now true in the code), and
-  replaces ADR-0021's "the curve shape and heat constants are the ones in the code".
+  5 and 6 (rounding, where mint credits go) ADR-0019 decision 5 (now true in the code), the dividend weight of
+  `docs/briefs/dividend-weights.md` (decision 9), and replaces ADR-0021's "the curve shape and heat constants are the ones in the code".
 - **Date**: 2026-12-17
 
 ## Context
@@ -74,21 +74,32 @@ The code also had a bug: since redemption was removed (ADR-0021), the base price
    heat, and splitting an order can only cost more. The mint fee stays 10% of the base price.
 
 8. **Rounding: up when the buyer pays.** The P2P tick is one ledger unit, because part prices span
-   1 : 33,000 between the floor and the whole market; the 5% taker fee is rounded up instead of
+   1 : 32,000 between the floor and the whole market; the 5% taker fee is rounded up instead of
    prices being forced onto a step that keeps it whole.
+
+9. **Dividend weight 2^(rating ÷ 128).** With prices proportional to money, a player's share of the
+   market settles where his part earns the same yield as everyone else's: his share of the money
+   follows his share of the dividend weight held. So the weight's spread, not its slope per rating
+   point among prime-age players, is what has to match Transfermarkt. The brief measured both: the
+   slope fits a divisor of 96, but at 96 the top 1% of players take 24% of the weight against 13% of
+   Transfermarkt value, and the top 10% take 62% against 54%. Its table puts 13% at a divisor of about
+   130 and 54% at about 110; 128 sits near the first and keeps an integer divisor. With the top 1% at
+   about 13%, each of the top 50 of 5,000 holds about 0.26% of the market, about 210M at 80B.
 
 ### Constants (placeholders until chosen)
 
 | Constant | Value | Where |
 |---|---|---|
 | Sign-up grant | 10,000 credits | `openelo.play.start-credits` |
-| Whole-market part price | 100 credits | `MarketValue.WHOLE_PRICE` |
+| Whole-market part price | 320 credits | `MarketValue.WHOLE_PRICE` |
 | Total value of the market | 80,000,000,000 | `openelo.market.total-value` |
-| Floor value | 2,400,000 (part price 0.003 credits) | `openelo.market.floor-value` |
-| Shown value of one ledger unit of part price | 800,000 | derived |
+| Floor part price | 0.01 credits | `MarketValue.FLOOR_PRICE` |
+| Shown value of one ledger unit of part price | 250,000 | derived |
+| Floor value | 2,500,000 | derived |
+| Dividend weight | 2^(rating ÷ 128) | `openelo.dividends.rating-scale` |
 | Heat | 1% per 5% of the market's money minted in 30 days | `Heat` |
 
-A lone user's 10,000 credits buy 100 parts of the whole market. If he splits them across players,
+A lone user's 10,000 credits buy 31.25 parts of the whole market. If he splits them across players,
 each player's value after the next payout is exactly his share of those credits × 80B.
 
 ## Consequences

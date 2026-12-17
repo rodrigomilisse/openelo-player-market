@@ -8,6 +8,10 @@ research store by Transfermarkt id. Reproduce with
 
 ## Decided
 
+> **Amended by ADR-0023 decision 9 (2026-12-17):** the weight is now 2^(rating ÷ 128). With
+> mint prices proportional to money, the spread of the weights sets each player's share of the
+> market, and the spread in point 2 below matches Transfermarkt between S ≈ 370 and 440 (divisors 110 to 130), not at 320.
+
 **Weight = 2^(rating ÷ 96), the same as 10^(rating ÷ S) with S ≈ 319.**
 S is taken from the market: across outfield players aged 22–30 in the listed
 leagues (5,071 players), Transfermarkt value rises 10× per 315 rating points
