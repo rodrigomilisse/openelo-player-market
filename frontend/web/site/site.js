@@ -1,5 +1,5 @@
 // Shared shell for every page: header with search, mock-data note, waitlist footer, formatters, chart.
-import { search, isMock } from './api.js';
+import { search, isMock, mockCutMatchday } from './api.js';
 import { install } from './router.js';
 import { CONFIG } from './config.js';
 
@@ -58,7 +58,8 @@ export function shell() {
     </div>`;
   const note = document.createElement('p');
   note.className = 'mock-note';
-  note.innerHTML = isMock ? '<strong>Mock data.</strong> <span>Every player, club and number here is fictional, generated to build the site.</span>'
+  note.innerHTML = isMock ? '<strong>Mock data.</strong> <span>Every player, club and number here is fictional, generated to build the site.' +
+      (mockCutMatchday ? ` Shown as the season stood after matchday ${mockCutMatchday}.` : '') + '</span>'
     : '<strong>Beta.</strong> <span>Real ratings from real results, still provisional while the formula is tested. Market prices are simulated.</span>';
   header.after(note);
   wireSearch(header);

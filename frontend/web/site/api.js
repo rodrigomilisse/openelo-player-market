@@ -38,6 +38,8 @@ if (real) {   // the market preview runs over the real players
 }
 
 export const isMock = !real;
+// The matchday a cut mock season stops at (?asof=N, preview only), or 0.
+export const mockCutMatchday = real ? 0 : mock.cutMatchday();
 export const getPlayer = async (id) => (real ? withPrice(await get(`players/${id}.json`)) : mock.player(id));
 export const getClub = async (id) => (real ? get(`clubs/${id}.json`) : mock.club(id));
 export const getRankings = async () => (real ? get('rankings.json') : mock.rankings());

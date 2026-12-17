@@ -32,6 +32,19 @@ the real formula's structure, so each player's parts sum to his rating. Every pa
 data is mock. When the rating service publishes real data, each `api.js` function fetches it
 instead; the pages do not change.
 
+**A season cut short (preview only).** `?asof=N` on any page shows the mock season as it stood
+after matchday N: later matches, prices and moments are dropped, ratings, ranks, tables and the
+market are as they were then. Up to N every number is the same as in the full season, so a
+story filmed across several cuts stays consistent. The choice holds for the tab
+(`sessionStorage`, key `openelo-asof`) and `?asof=0` returns to the full season. The mock-data
+note in the header names the matchday while a cut is on. It does nothing over real data.
+
+**The demo video's player.** Ilídio Furtado (Estrela da Ria, 17, forward) is the player the demo
+video follows: he starts every match and gets a first Portugal call-up after matchday 9. His
+matches are as generated; only his name, age and the call-up are set by hand, outside the random
+stream, so every other player's matches, ratings and prices are unchanged. Fictional, like
+everyone in the mock world.
+
 Still mock or local even with real ratings, and labelled as such:
 - **Market price** is simulated: the market does not exist yet.
 - **Leagues**: comparing leagues needs European-competition results in the database.

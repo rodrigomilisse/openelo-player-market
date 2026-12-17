@@ -46,6 +46,17 @@ const SQUAD = [['Goalkeeper', 2], ['Defender', 7], ['Midfielder', 7], ['Forward'
 const GOAL_RATE = { Goalkeeper: 0, Defender: 0.04, Midfielder: 0.1, Forward: 0.3 };
 const ASSIST_RATE = { Goalkeeper: 0.005, Defender: 0.06, Midfielder: 0.13, Forward: 0.14 };
 const WINDOW = 50;
+// Preview only: ?asof=N shows the season as it stood after matchday N, for filming a story through the season.
+// It holds for the rest of the tab (sessionStorage); ?asof=0 returns to the full season. Prices, rumours and
+// every match are the same as in the full season, only cut off.
+const CUT = (() => {
+  try {
+    const asked = new URLSearchParams(globalThis.location?.search ?? '').get('asof');
+    if (asked !== null) sessionStorage.setItem('openelo-asof', asked);
+    const n = Number(asked ?? sessionStorage.getItem('openelo-asof'));
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  } catch { return 0; }
+})();
 const AWAY = 1 - Math.exp(-7 / 120);   // absence: each missed match closes this share of the gap to 120
 
 function roundRobin(teams) {
@@ -100,6 +111,11 @@ function build() {
   const tiago = vale.squad.find((p) => p.position === 'Midfielder' && p.role === 'regular');
   used.delete(tiago.name);
   Object.assign(tiago, { name: 'Tiago Mendonça', age: 24, nation: 'Portugal', national: 26 });
+  // The demo video's player: a 17-year-old forward who starts every match and gets a first senior call-up
+  // mid-season. His matches are as generated; the call-up is scripted outside the random stream, so no
+  // other player changes.
+  const kid = players.find((p) => p.name === 'Pedro Tavares' && p.club.id === 'estrela-da-ria');
+  if (kid) Object.assign(kid, { name: 'Ilídio Furtado', age: 17, nation: 'Portugal' });
 
   const byLeague = LEAGUES.map((l) => clubs.filter((c) => c.league === l));
   const schedules = byLeague.map((list) => roundRobin(list));
@@ -116,6 +132,10 @@ function build() {
           if (!p.national) p.moments.push({ date: iso(date), kind: 'callup', text: `First ${p.nation} call-up` });
           p.national = Math.min(80, p.national + 9 + R() * 6);
         }
+      }
+      if (kid && r === 8 && !kid.national) {
+        kid.calledUp = 14;
+        kid.moments.push({ date: iso(date), kind: 'callup', text: `First ${kid.nation} call-up` });
       }
     }
   }
@@ -139,6 +159,7 @@ function build() {
       club.points += gf > ga ? 3 : gf === ga ? 1 : 0;
       club.gd += gf - ga;
       club.history.push({ date, rating: Math.round(club.rating) });
+      if (round === CUT - 1) club.cut = { rating: club.rating, points: club.points, gd: club.gd };
       club.matches.push({ date, opponent: other.name, opponentId: other.id, home: home_, goalsFor: gf, goalsAgainst: ga,
         change: Math.round(home_ ? swing : -swing), rating: Math.round(club.rating) });
       playersOf(club, gf, date, round);
@@ -190,6 +211,7 @@ function build() {
       p.matches.push(m);
       p.history.push({ date, rating, clubRating: Math.round(club.rating) });
       p.parts = parts;
+      if (round === CUT - 1) p.cut = { parts, window: p.window.slice() };
       p.reference = reference;
     }
   }
@@ -206,6 +228,7 @@ function partsOf(p, club, reference) {
   const selection = 400 * (share - ref);
   const output = (100 * goals + 100 * assists) / (minutes / 90 + 5);
   const starts = p.window.filter((s) => s === 1).length;
+  const national = p.national + (p.calledUp || 0);
   return [
     { key: 'club', value: Math.round(club.rating), label: club.name,
       explain: 'His club\'s rating after its last match. Every player starts from his team: OpenElo rates teams from results, then adjusts for each player.' },
@@ -213,8 +236,8 @@ function partsOf(p, club, reference) {
       explain: `He started ${starts} of his last ${p.window.length} matchday squads. ${selection >= 0 ? 'That is more' : 'That is less'} than ${club.name}'s ${p.position === 'Goalkeeper' ? 'standard for a first-choice keeper' : '16 most-used players play on average'}.` },
     { key: 'goals', value: Math.round(output), label: 'Goals and assists',
       explain: `${goals} goals and ${assists} assists in his last ${p.output.length} squads, per 90 minutes, with 5 scoreless matches added so a few lucky minutes can't carry it.` },
-    { key: 'national', value: Math.round(p.national), label: p.national ? `${p.nation} call-ups` : 'No national call-ups',
-      explain: p.national ? `Picked in ${p.nation}'s recent squads. Being selected by a strong national team adds points; not being picked never takes any away.` : 'Not picked for his national team recently. That never costs points; selection only adds.' },
+    { key: 'national', value: Math.round(national), label: national ? `${p.nation} call-ups` : 'No national call-ups',
+      explain: national ? `Picked in ${p.nation}'s recent squads. Being selected by a strong national team adds points; not being picked never takes any away.` : 'Not picked for his national team recently. That never costs points; selection only adds.' },
     { key: 'absence', value: -Math.round(p.absence), label: p.absence >= 1 ? 'Recent absence' : 'No recent absence',
       explain: p.absence >= 1 ? 'Matches missed recently cost a little, recovered as he plays again.' : 'He has not missed matches recently.' },
   ];
@@ -223,24 +246,15 @@ function partsOf(p, club, reference) {
 let world;
 function getWorld() {
   if (world) return world;
-  const { clubs, players } = build();
+  const { clubs, players, rounds } = build();
+  for (const p of players) p.id = slug(p.name);
+  // rumours and prices come from the full season, so a cut season (?asof) shows the same numbers up to its matchday
+  const seasonClubs = clubs.slice().sort((a, b) => b.rating - a.rating);
   for (const p of players) {
-    p.id = slug(p.name);
-    p.rating = p.history[p.history.length - 1].rating;
-  }
-  const ranked = players.slice().sort((a, b) => b.rating - a.rating);
-  ranked.forEach((p, i) => { p.worldRank = i + 1; });
-  for (const position of SQUAD.map(([x]) => x)) {
-    ranked.filter((p) => p.position === position).forEach((p, i, list) => { p.positionRank = i + 1; p.positionOf = list.length; });
-  }
-  for (const c of clubs) c.squad.slice().sort((a, b) => b.rating - a.rating).forEach((p, i) => { p.clubRank = i + 1; });
-  const clubRanked = clubs.slice().sort((a, b) => b.rating - a.rating);
-  clubRanked.forEach((c, i) => { c.worldRank = i + 1; });
-  // rumours: some players are linked with stronger clubs
-  for (const p of players) {
+    // rumours: some players are linked with stronger clubs
     if (R() < 0.16 && p.role !== 'fringe') {
-      const better = clubRanked.filter((c) => c !== p.club && c.rating > p.club.rating - 30);
-      p.rumours = [...new Set([pick(better), pick(better), pick(clubRanked)])].slice(0, 1 + Math.floor(R() * 3)).map((c) => c.id);
+      const better = seasonClubs.filter((c) => c !== p.club && c.rating > p.club.rating - 30);
+      p.rumours = [...new Set([pick(better), pick(better), pick(seasonClubs)])].slice(0, 1 + Math.floor(R() * 3)).map((c) => c.id);
     } else p.rumours = [];
     // simulated market price: follows the rating with a lag and some noise (preview only)
     let price = Math.exp((p.history[0].rating - 1650) / 160);
@@ -250,9 +264,40 @@ function getWorld() {
       return { date: h.date, price: Math.max(0.05, Math.round(price * 100) / 100) };
     });
   }
-  world = { clubs, players, ranked, clubRanked, asOf: players[0].history[players[0].history.length - 1].date };
+  const cut = CUT && CUT < rounds ? CUT : 0;
+  if (cut) cutSeason(clubs, players, cut);
+  for (const p of players) p.rating = p.history[p.history.length - 1].rating;
+  const ranked = players.slice().sort((a, b) => b.rating - a.rating);
+  ranked.forEach((p, i) => { p.worldRank = i + 1; });
+  for (const position of SQUAD.map(([x]) => x)) {
+    ranked.filter((p) => p.position === position).forEach((p, i, list) => { p.positionRank = i + 1; p.positionOf = list.length; });
+  }
+  for (const c of clubs) c.squad.slice().sort((a, b) => b.rating - a.rating).forEach((p, i) => { p.clubRank = i + 1; });
+  const clubRanked = clubs.slice().sort((a, b) => b.rating - a.rating);
+  clubRanked.forEach((c, i) => { c.worldRank = i + 1; });
+  world = { clubs, players, ranked, clubRanked, cut, asOf: players[0].history[players[0].history.length - 1].date };
   return world;
 }
+
+// The season as it stood after matchday n: later matches, prices and moments dropped, ratings as they were then.
+function cutSeason(clubs, players, n) {
+  for (const c of clubs) {
+    c.history = c.history.slice(0, n);
+    c.matches = c.matches.slice(0, n);
+    Object.assign(c, c.cut);
+  }
+  for (const p of players) {
+    const last = p.history[n - 1].date;
+    p.history = p.history.slice(0, n);
+    p.matches = p.matches.slice(0, n);
+    p.price = p.price.slice(0, n);
+    p.moments = p.moments.filter((x) => x.date <= last);
+    Object.assign(p, p.cut);
+  }
+}
+
+/** The matchday a cut season (?asof) stops at, or 0 for the full season. */
+export const cutMatchday = () => getWorld().cut;
 
 const clubRef = (c) => ({ id: c.id, name: c.name, rating: Math.round(c.rating), league: { id: c.league.id, name: c.league.name } });
 
