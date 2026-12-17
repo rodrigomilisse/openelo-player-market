@@ -73,7 +73,7 @@ export function Lab() {
   const gain = proj.next - baseProj.next;
   return (
     <div className="page">
-      <h1>Lab</h1>
+      <div className="intro-head"><h1>Lab</h1><button type="button" className="btn press" disabled={!changed && preset === 'starter'} onClick={() => { reset(); pick('starter'); }}>Reset sliders</button></div>
       <p className="muted">Try changes to the pool or to your players and see what they would do to your payout. Nothing here changes your account.</p>
       <section className="panel payout" aria-labelledby="pay">
         <h2 id="pay">Payout</h2>

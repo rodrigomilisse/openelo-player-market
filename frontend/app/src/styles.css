@@ -323,3 +323,13 @@ details.fine { margin-top: 8px; } details.fine summary { cursor: pointer; color:
 .coin { flex: none; }
 
 .seg { max-width: 100%; flex-wrap: wrap; }
+
+/* Sortable table headers: the whole label is the button; the arrow shows the order (filled on the sorted column). */
+th .sorth { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; white-space: nowrap; }
+th.num .sorth { flex-direction: row-reverse; }
+th .sorth .arr { font-size: 0.7em; opacity: 0.35; }
+th .sorth.on { color: var(--ink); }
+th .sorth.on .arr { opacity: 1; }
+th .sorth:focus-visible { outline: 2px solid var(--rating); outline-offset: 2px; border-radius: 4px; }
+.palette .recent-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px 0; }
+.btn:disabled { opacity: 0.45; cursor: default; }

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Chart } from '../components/Chart';
 import { Badge, Change, Crest, Segmented, Sheet } from '../components/ui';
 import { Back } from '../components/Back';
-import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, loadInactive, supportsInactive } from '../lib/data';
-import { day, int, MINUS, ordinal, signedInt, marketValue } from '../lib/format';
+import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, loadInactive, marketIsReal, supportsInactive } from '../lib/data';
+import { day, int, MINUS, ordinal, signedInt, marketValue, payYield, pctDay } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { href, navigate, rankingsHash, slug } from '../lib/router';
 import { useWallet } from '../lib/store';
@@ -43,28 +43,36 @@ export function Week() {
 
 /* ---------------- Rankings: players, clubs, leagues; watched players are a filter ---------------- */
 type What = 'players' | 'clubs' | 'leagues';
-const SORTS: Record<string, [string, (p: any) => number]> = {
-  rating: ['OpenElo', (p) => p.rating], week: ['Last match', (p) => p.week], season: ['This season', (p) => p.season], age: ['Youngest', (p) => -p.age],
-  price: ['Market value', (p) => p.mv], rising: ['Price rising this week', (p) => p.priceWeek], value: ['Payout for the price', (p) => p.payoutDay / p.price],
+// What the table can be sorted by: label, value, and the order of a first click (text and age go up, numbers go down).
+const SORTS: Record<string, [string, (p: any) => number | string, 'asc' | 'desc']> = {
+  rating: ['OpenElo', (p) => p.rating, 'desc'], week: ['Last match', (p) => p.week, 'desc'], season: ['This season', (p) => p.season, 'desc'], age: ['Age', (p) => p.age ?? 99, 'asc'],
+  price: ['Market value', (p) => p.mv, 'desc'], value: ['Pays a day, % of price', (p) => p.yld ?? -1, 'desc'], rising: ['Price rising this week', (p) => p.priceWeek, 'desc'],
+  name: ['Name', (p) => p.name, 'asc'], club: ['Club', (p) => p.club, 'asc'],
 };
+const cmp = (a: number | string, b: number | string) => (typeof a === 'string' ? a.localeCompare(String(b)) : a - (b as number));
 export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagues'; params?: Record<string, string> }) {
   const w = useWallet();
   const [what, setWhat] = useState<What>(preset === 'leagues' ? 'leagues' : (['players', 'clubs', 'leagues'].includes(params.by) ? params.by : 'players') as What);
   const [sort, setSort] = useState(SORTS[params.sort] ? params.sort : 'rating');
+  const [dir, setDir] = useState<'asc' | 'desc'>(params.dir === 'asc' || params.dir === 'desc' ? params.dir : SORTS[SORTS[params.sort] ? params.sort : 'rating'][2]);
+  const sortBy = (k: string) => { if (k === sort) setDir((d) => (d === 'asc' ? 'desc' : 'asc')); else { setSort(k); setDir(SORTS[k][2]); } };
   const [q, setQ] = useState((params.q ?? '').replace(/-/g, ' ')); const [league, setLeague] = useState(params.league ?? ''); const [club, setClub] = useState(params.club ?? ''); const [pos, setPos] = useState(params.pos ? params.pos[0].toUpperCase() + params.pos.slice(1) : ''); const [age, setAge] = useState(params.age ?? '');
   const [watched, setWatched] = useState(preset === 'watching' || !!params.watched); const [mine, setMine] = useState(!!params.mine); const [inactive, setInactive] = useState(supportsInactive && !!params.inactive); const [limit, setLimit] = useState(60);
   // keep the view in the address, so it can be linked (replaceState: no history entry, no scroll)
-  useEffect(() => { if (preset) return; const h = rankingsHash({ by: what === 'players' ? '' : what, sort: sort === 'rating' ? '' : sort, q: slug(q), league, club, pos: slug(pos), age, watched, mine, inactive }); if (h !== location.hash) history.replaceState(history.state, '', h); }, [preset, what, sort, q, league, club, pos, age, watched, mine, inactive]);
+  useEffect(() => { if (preset) return; const h = rankingsHash({ by: what === 'players' ? '' : what, sort: sort === 'rating' ? '' : sort, dir: dir === SORTS[sort][2] ? '' : dir, q: slug(q), league, club, pos: slug(pos), age, watched, mine, inactive }); if (h !== location.hash) history.replaceState(history.state, '', h); }, [preset, what, sort, q, league, club, pos, age, watched, mine, inactive, dir]);
   const R = useMemo(() => getRankings(), [inactive]); const M = useMemo(() => new Map(getMarket().players.map((m: any) => [m.id, m])), []);
-  const players = useMemo(() => R.players.map((p: any) => { const m: any = M.get(p.id); return { ...p, price: m?.price ?? 0, mv: m?.value ?? 0, priceWeek: m?.week ?? 0, payoutDay: m?.payoutDay ?? 0, spark: m?.spark ?? [0, 0] }; }), [R, M]);
+  const players = useMemo(() => R.players.map((p: any) => { const m: any = M.get(p.id); return { ...p, price: m?.price ?? 0, mv: m?.value ?? 0, yld: payYield(m?.payoutDay, m?.buyPrice), priceWeek: m?.week ?? 0, payoutDay: m?.payoutDay ?? 0, spark: m?.spark ?? [0, 0] }; }), [R, M]);
   const clubsAll = useMemo(() => getClubs(), []); const L = useMemo(() => getLeagues(), []);
   const leagues = [...new Map(players.map((p: any) => [p.leagueId, p.league])).entries()] as [string, string][];
   const clubsIn = ([...new Map(players.filter((p: any) => !league || p.leagueId === league).map((p: any) => [p.clubId, p.club])).entries()] as [string, string][]).sort((a, b) => a[1].localeCompare(b[1]));
   const qs = slug(q);
   const list = players.filter((p: any) => (inactive || p.active !== false) && (!qs || slug(p.name).includes(qs)) && (!league || p.leagueId === league) && (!club || p.clubId === club) && (!pos || p.position === pos)
     && (!age || (age === 'u21' ? p.age <= 21 : age === '22-27' ? p.age >= 22 && p.age <= 27 : p.age >= 28)) && (!watched || w.watch.includes(p.id)) && (!mine || (w.positions[p.id]?.shares ?? 0) > 0))
-    .sort((a: any, b: any) => SORTS[sort][1](b) - SORTS[sort][1](a));
-  const market = ['price', 'rising', 'value'].includes(sort);
+    .sort((a: any, b: any) => (dir === 'asc' ? 1 : -1) * cmp(SORTS[sort][1](a), SORTS[sort][1](b)));
+  const Th = ({ k, className = '', children }: { k: string; className?: string; children: any }) => (
+    <th className={className} aria-sort={sort === k ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" className={`sorth ${sort === k ? 'on' : ''}`} onClick={() => sortBy(k)}>{children}<span aria-hidden="true" className="arr">{sort === k ? (dir === 'asc' ? '\u25B2' : '\u25BC') : '\u25BD'}</span></button>
+    </th>);
   const [sheet, setSheet] = useState(false);
   const [openLeague, setOpenLeague] = useState('');
   const active = [league, club, pos, age].filter(Boolean).length + (watched ? 1 : 0) + (mine ? 1 : 0) + (inactive ? 1 : 0);
@@ -86,7 +94,8 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
       {what === 'players' && (<>
         <div className="filters" role="group" aria-label="Find and rank">
           <label className="sr" htmlFor="f-q">Filter by name</label><input id="f-q" type="search" placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" style={{ flex: '1 1 200px' }} />
-          <label className="sr" htmlFor="f-sort">Rank by</label><select id="f-sort" value={sort} onChange={(e) => setSort(e.target.value)} style={{ flex: '0 1 auto' }}>{Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>Rank by {l === 'OpenElo' ? l : l.toLowerCase()}</option>)}</select>
+          <label className="sr" htmlFor="f-sort">Rank by</label><select id="f-sort" value={sort} onChange={(e) => { setSort(e.target.value); setDir(SORTS[e.target.value][2]); }} style={{ flex: '0 1 auto' }}>{Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>Rank by {l === 'OpenElo' ? l : l.toLowerCase()}</option>)}</select>
+          <button type="button" className="btn press" onClick={() => setDir((d) => (d === 'asc' ? 'desc' : 'asc'))} aria-label={dir === 'asc' ? 'Lowest first; switch to highest first' : 'Highest first; switch to lowest first'}>{dir === 'asc' ? '\u25B2' : '\u25BC'}</button>
           <button type="button" className="btn press hide-desk" onClick={() => setSheet(true)}>Filters{active ? ` (${active})` : ''}</button>
         </div>
         <div className="filters hide-phone" role="group" aria-label="Filters">{controls('d')}</div>
@@ -94,17 +103,17 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
           <div className="stack">{controls('m')}</div>
           <div className="filters" style={{ marginTop: 16 }}><button type="button" className="btn press" onClick={clear}>Clear all</button><button type="button" className="btn primary press" style={{ flex: 1 }} onClick={() => setSheet(false)}>Show {int(list.length)} {list.length === 1 ? 'player' : 'players'}</button></div>
         </Sheet>
-        <p className="small muted">{int(list.length)} {list.length === 1 ? 'player' : 'players'}{market ? '. Prices are simulated on play credits.' : ''}</p>
+        <p className="small muted">{int(list.length)} {list.length === 1 ? 'player' : 'players'}{marketIsReal ? '. Play credits.' : '. Prices are simulated on play credits.'} Click a column to sort by it; click again to reverse.</p>
         {list.length === 0 ? <p className="empty">{watched ? 'You’re not watching anyone yet. Open a player and press Watch to follow him here.' : mine ? 'You don’t hold any shares yet. Open a player to buy some.' : 'No player matches these filters. Clear one to see more.'}</p> : (
           <div style={{ overflowX: 'auto' }}><table>
-            <thead><tr><th>#</th><th>Player</th><th className="hide-phone">Club</th><th className="num">OpenElo</th><th className="num hide-phone">Last match</th><th className="num hide-phone">Season</th><th className="num">{market ? 'Market value' : 'Age'}</th><th className="num hide-phone">{market ? 'Pays a day' : 'Market value'}</th></tr></thead>
+            <thead><tr><th>#</th><Th k="name">Player</Th><Th k="club" className="hide-phone">Club</Th><Th k="rating" className="num">OpenElo</Th><Th k="week" className="num hide-phone">Last match</Th><Th k="season" className="num hide-phone">Season</Th><Th k="age" className="num hide-phone">Age</Th><Th k="price" className="num">Market value</Th><Th k="value" className="num"><span title="What one share pays a day, as a percentage of what a share costs to buy now">Pays a day</span></Th></tr></thead>
             <tbody>{list.slice(0, limit).map((p: any, i: number) => (
               <tr key={p.id} className={`row ${p.active === false ? 'inactive' : ''}`} onClick={go(href.player(p.id))}>
-                <td className="faint">{p.active === false ? '\u2013' : sort === 'rating' && !q && !league && !club && !pos && !age && !watched && !mine ? p.rank : i + 1}</td>
+                <td className="faint">{p.active === false ? '\u2013' : sort === 'rating' && dir === 'desc' && !q && !league && !club && !pos && !age && !watched && !mine ? p.rank : i + 1}</td>
                 <td><a href={href.player(p.id)}>{p.name}</a>{p.active === false && <span className="tag">Inactive</span>}<span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, <Crest name={p.club} />{p.club}</span></span></td>
                 <td className="hide-phone muted"><a href={href.club(p.clubId)}><Crest name={p.club} />{p.club}</a></td>
                 <td className="num rating">{int(p.rating)}</td><td className="num hide-phone"><Change v={p.week} fmt={signedInt} /></td><td className="num hide-phone"><Change v={p.season} fmt={signedInt} /></td>
-                <td className="num">{market ? marketValue(p.mv) : p.age}</td><td className="num hide-phone">{market ? p.payoutDay.toFixed(4) : marketValue(p.mv)}</td>
+                <td className="num hide-phone">{p.age ?? '\u2013'}</td><td className="num">{marketValue(p.mv)}</td><td className="num rating">{pctDay(p.yld)}</td>
               </tr>))}</tbody>
           </table></div>)}
         {list.length > limit && <button type="button" className="btn press" style={{ alignSelf: 'center' }} onClick={() => setLimit((l) => l + 120)}>Show more players</button>}

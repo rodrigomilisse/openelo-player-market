@@ -26,7 +26,7 @@ export function PlayerLab({ p }: { p: any }) {
   const byLeague: Record<string, any[]> = {}; clubs.forEach((c: any) => (byLeague[c.league.name] ||= []).push(c));
   return (
     <section className="panel" aria-labelledby="lab-t" style={{ marginTop: 24 }}>
-      <div className="intro-head"><h2 id="lab-t">{p.shortName} lab</h2>{touched && <button type="button" className="btn press" onClick={() => { setClub('same'); setRole('same'); setSt({ g: 0, a: 0, nt: 0 }); }}>Back to today</button>}</div>
+      <div className="intro-head"><h2 id="lab-t">{p.shortName} lab</h2><button type="button" className="btn press" disabled={!touched} onClick={() => { setClub('same'); setRole('same'); setSt({ g: 0, a: 0, nt: 0 }); }}>Reset sliders</button></div>
       <p className="small muted">Change what he does and see where his rating would land. A projection, not a forecast. Changes to his output count in full here; the real formula pulls a player with few minutes back towards the average.</p>
       <div className="slides main">
         <Slide label="His rating" value={projected} min={noStats - MAX_SHIFT} max={noStats + MAX_SHIFT} step={1} onChange={(v) => setSt(scaleStats(st, v - noStats))} fmt={(v) => `${int(v)} (${signedPart(v - p.rating)} from today)`} hint="Moves his goals, assists and national-team minutes together, keeping their mix" />

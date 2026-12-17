@@ -70,13 +70,21 @@ export function PhoneTabs({ route }: { route: Route }) {
   );
 }
 
+/* Search history: the last players and clubs opened from search, newest first, kept in this browser. */
+const RECENT_KEY = 'openelo-search-recent';
+const readRecent = (): any[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').slice(0, 8); } catch { return []; } };
+const saveRecent = (h: any) => { try { const keep = { kind: h.kind, id: h.id, name: h.name, detail: h.detail, rating: h.rating }; localStorage.setItem(RECENT_KEY, JSON.stringify([keep, ...readRecent().filter((x) => !(x.kind === h.kind && x.id === h.id))].slice(0, 8))); } catch { /* storage blocked */ } };
+const clearRecent = () => { try { localStorage.removeItem(RECENT_KEY); } catch { /* storage blocked */ } };
+
 export function Palette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState(''); const [sel, setSel] = useState(0); const input = useRef<HTMLInputElement>(null);
   const [hits, setHits] = useState<any[]>([]);
-  useEffect(() => { let live = true; search(q.trim() || 'a', 8).then((h) => { if (live) setHits(h); }).catch(() => { if (live) setHits([]); }); return () => { live = false; }; }, [q]);
-  useEffect(() => { if (open) { setQ(''); setSel(0); setTimeout(() => input.current?.focus()); } }, [open]);
+  const [recent, setRecent] = useState<any[]>(readRecent);
+  const showRecent = !q.trim() && recent.length > 0;
+  useEffect(() => { if (showRecent) { setHits(recent); return; } let live = true; search(q.trim() || 'a', 8).then((h) => { if (live) setHits(h); }).catch(() => { if (live) setHits([]); }); return () => { live = false; }; }, [q, showRecent, recent]);
+  useEffect(() => { if (open) { setQ(''); setSel(0); setRecent(readRecent()); setTimeout(() => input.current?.focus()); } }, [open]);
   useEffect(() => setSel(0), [q]);
-  const go = (h: any) => { location.hash = h.kind === 'player' ? href.player(h.id) : href.club(h.id); onClose(); };
+  const go = (h: any) => { saveRecent(h); location.hash = h.kind === 'player' ? href.player(h.id) : href.club(h.id); onClose(); };
   if (!open) return null;
   return (
     <div className="palette">
@@ -85,6 +93,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
         if (e.key === 'Escape') onClose(); else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); } else if (e.key === 'Enter' && hits[sel]) go(hits[sel]); }}>
         <label htmlFor="pq" className="sr">Player or club name</label>
         <input id="pq" ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players and clubs…" autoComplete="off" role="combobox" aria-expanded="true" aria-controls="plist" aria-activedescendant={hits[sel] ? `h-${hits[sel].id}` : undefined} />
+        {showRecent && <div className="recent-head"><span className="tiny faint">Recent searches</span><button type="button" className="link tiny" onClick={() => { clearRecent(); setRecent([]); }}>Clear</button></div>}
         <ul id="plist" role="listbox" style={{ padding: '6px 0', maxHeight: 360, overflowY: 'auto' }}>
           {hits.length === 0 && <li className="muted">No player or club matches “{q}”. Try part of a name.</li>}
           {hits.map((h: any, i: number) => (
