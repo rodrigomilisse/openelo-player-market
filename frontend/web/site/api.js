@@ -65,7 +65,7 @@ const CREDITS_ASSET = '00000000-0000-0000-0000-000000000000';
 /* Until sign-in exists (docs/adr/0022-authentication.md), the backend play account is remembered in this
    browser by its id alone; everything else about it is read from the backend. */
 const USER_KEY = 'openelo-play-user';
-const START_CREDITS = 1000;
+const START_CREDITS = 10000;
 async function newPlayUser() {
   const { userId } = await send('POST', 'users', { owner: 'play' });   // the server grants the starting credits
   try { localStorage.setItem(USER_KEY, userId); } catch { /* storage blocked: a new account each visit */ }
@@ -108,6 +108,7 @@ if (live) {
     sharesLoaded = !!shares;
   }
   const firstMint = credits(marketConfig?.firstMintPrice || 0);
+  const floorValue = marketConfig?.floorValue ?? 10 * (marketConfig?.valuePerUnit || 0);   // a player nobody backs (ADR-0023)
   const ids = new Set(top.map((p) => p.id));
   const extra = r.players.filter((p) => listed.has(p.id) && !ids.has(p.id));
   const players = [...top, ...extra].map((p) => {
@@ -118,7 +119,7 @@ if (live) {
       ? [{ date: r.asOf, price: now }, { date: r.asOf, price: now }]
       : simulatedPrice(p.id, [...Array(9).fill(ratings[0]).map((x, i) => x + (ratings[1] - x) * i / 9), ratings[1], ratings[2]], Array(11).fill(r.asOf));
     return { id: p.id, name: p.name, rating: p.rating, position: p.position, club: { id: p.clubId, name: p.club, league: { name: p.league } }, price,
-      market: s ? { newShare: credits(s.mintPrice), holders: s.holders, heldShares: s.supply } : marketLive ? { newShare: firstMint, holders: 0, heldShares: 0 } : null };
+      market: s ? { newShare: credits(s.mintPrice), holders: s.holders, heldShares: s.supply, value: s.value } : marketLive ? { newShare: firstMint, holders: 0, heldShares: 0, value: floorValue } : null };
   });
   mock.useMarketWorld({ players, ranked: players, asOf: r.asOf });
 }
@@ -143,7 +144,12 @@ async function withPrice(p) {
 
 /* ---------------- ratings ---------------- */
 
-export const getPlayer = async (id) => (live ? withPrice(await get(paths.player(id))) : mock.player(id));
+export async function getPlayer(id) {
+  const p = live ? await withPrice(await get(paths.player(id))) : mock.player(id);
+  if (!p) return p;
+  const row = (await getMarket()).players.find((x) => x.id === id);
+  return { ...p, value: row?.value ?? null };   // market value (ADR-0023); null when he is outside the market list
+}
 export const getClub = async (id) => (live ? get(paths.club(id)) : mock.club(id));
 // Players with no squad listing in the last 365 days come back only when asked for: they are unranked, hidden
 // by default, and earn no dividend. Only the backend knows them (the static data/ build and the mock do not).
@@ -166,8 +172,12 @@ export async function search(query, limit = 8) {
 /* ---------------- market reads ---------------- */
 
 let marketList = null;
+/* Market value (ADR-0023): a player's share of the money in the market × the market's fixed total, from the
+   server. The mock world has no such total, so there it is the simulated price × the live market's ratio. */
+const MOCK_VALUE_PER_CREDIT = 250000;
+const withValue = (m) => ({ ...m, players: m.players.map((x) => (x.value == null ? { ...x, value: Math.round((x.price || 0) * MOCK_VALUE_PER_CREDIT) } : x)) });
 export async function getMarket() {
-  if (!marketLive) return mock.market();
+  if (!marketLive) return withValue(mock.market());
   if (!marketList) {
     const m = mock.market();
     const byId = new Map(mock.marketPlayers().map((p) => [p.id, p]));
@@ -292,7 +302,7 @@ export function wallet() {
 }
 function saveWallet(w) { try { localStorage.setItem(WALLET_KEY, JSON.stringify(w)); } catch { /* storage blocked: it lasts this visit */ } }
 
-/* Start again with 1,000 practice credits and no players (keeps the watchlist). */
+/* Start again with 10,000 practice credits and no players (keeps the watchlist). */
 export async function resetPractice() {
   if (marketLive) {
     const watch = account.watch;

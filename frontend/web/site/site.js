@@ -5,6 +5,9 @@ import { CONFIG } from './config.js';
 
 export const number = new Intl.NumberFormat('en-GB');
 export const signed = (v) => (v > 0 ? `+${number.format(v)}` : v < 0 ? `−${number.format(-v)}` : '0');
+/* Market value (ADR-0023): whole numbers on a transfer-fee scale, short: 2.5M, 210M, 1.2B. */
+const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
+export const marketValue = (v) => (v == null ? '–' : compact.format(v));
 export const direction = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'flat');
 export const asDate = (iso) => new Date(`${iso}T12:00:00Z`);
 export const shortDate = (iso) => asDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });

@@ -58,7 +58,7 @@
   };
   draw();
   field('reset').addEventListener('click', async () => {
-    if (!confirm('Start again with 1,000 practice credits and no players?')) return;
+    if (!confirm('Start again with 10,000 practice credits and no players?')) return;
     await resetPractice(); draw();
   });
   document.querySelector('main').addEventListener('pageshow-again', draw);

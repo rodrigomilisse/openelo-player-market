@@ -170,9 +170,9 @@ export function Player({ id }: { id: string }) {
         </section>
         <section className="half share" aria-labelledby="t-share">
           <div>
-            <h2 className="lab" id="t-share">{live ? 'The share, live price' : `Price on ${dayYear(dates[k])}`} {!marketIsReal && <span className="mocknote">Simulated</span>}</h2>
-            <span className="big"><Live value={live ? price : prices[k]} /></span>
-            <p className="small muted" style={{ marginTop: 8 }}><Change v={live ? price - prices[prices.length - 2] : prices[k] - prices[Math.max(0, k - 1)]} fmt={(v) => signedCredits(v)} suffix={live ? ' this week' : ' that week'} />. New shares cost {credits(book.newShare)}. {mk?.holders ?? book.holders} fans hold him.</p>
+            <h2 className="lab" id="t-share">{live ? 'Market value' : `Price per share on ${dayYear(dates[k])}`} {!marketIsReal && <span className="mocknote">Simulated</span>}</h2>
+            <span className="big">{live ? <Live value={p.value ?? 0} compact /> : <Live value={prices[k]} />}</span>
+            <p className="small muted" style={{ marginTop: 8 }}>{live ? <>His share of all the money in the market, on a transfer-fee scale. {mk?.holders ?? book.holders} fans hold him.</> : <><Change v={prices[k] - prices[Math.max(0, k - 1)]} fmt={(v) => signedCredits(v)} suffix=" that week" />.</>}</p>
           </div>
           <section className="section" aria-label="Price over the season">
             <Chart dates={dates} height={desk ? 190 : 160} fmt={(v) => credits(v)} active={at} onActive={setAt} ceiling={{ value: book.newShare, label: `New ${credits(book.newShare)}` }}

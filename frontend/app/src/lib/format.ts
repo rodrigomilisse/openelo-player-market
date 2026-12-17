@@ -27,6 +27,9 @@ export const tone = (n: number): 'up' | 'down' | 'flat' => (n > 0 ? 'up' : n < 0
 export const arrow = (n: number): string => (n > 0 ? '↑' : n < 0 ? '↓' : '');
 
 export const credits = (n: number): string => money(toCents(n));
+/* Market value (ADR-0023): a player's share of the money in the market × its fixed total, short: 2.5M, 210M, 1.2B. */
+const COMPACT = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
+export const marketValue = (n: number | null | undefined): string => (n == null ? '\u2013' : COMPACT.format(n));
 export const signedCredits = (n: number): string => signedMoney(toCents(n));
 export const ordinal = (n: number): string => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return `${int(n)}${s[(v - 20) % 10] || s[v] || s[0]}`; };
 const TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });

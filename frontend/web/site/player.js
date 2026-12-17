@@ -3,7 +3,7 @@ import { immersive, curveFormation, textFormation, fieldFormation } from './scen
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 import { getPlayer, getClubs } from './api.js';
 import { GOAL_PTS, ASSIST_PTS, MAX_SHIFT, STAT_MAX, statShift, scaleStats } from './mock.js';
-import { badge, crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound } from './site.js';
+import { badge, crest, shell, field, param, number, signed, direction, shortDate, longDate, escape, clubUrl, playerUrl, lineChart, notFound, marketValue } from './site.js';
 
 shell();
 const player = await getPlayer((param('id') || document.body.dataset.id || 'tiago-mendonca').replace(/[^a-z0-9-]/g, ''));
@@ -248,7 +248,7 @@ function renderPrice(p) {
     dates: p.price.map((d) => d.date),
     series: [{ label: 'Price', cls: 'line-price', values: p.price.map((d) => d.price), color: '#5AA9FF' }],
     format: (v) => v.toFixed(v < 10 ? 2 : 1),
-    idle: `Simulated price today <strong>${credits(last)}</strong>, ${signed(Math.round((last / first - 1) * 100))}% this season.`,
+    idle: `Market value <strong>${marketValue(p.value)}</strong>. Price per share ${signed(Math.round((last / first - 1) * 100))}% this season.`,
     read: (i) => `<strong>${shortDate(p.price[i].date)}</strong>: ${credits(p.price[i].price)} a share, rating ${number.format(p.history[i].rating)}.`,
   });
 }

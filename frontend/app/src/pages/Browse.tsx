@@ -3,7 +3,7 @@ import { Chart } from '../components/Chart';
 import { Badge, Change, Crest, Segmented, Sheet } from '../components/ui';
 import { Back } from '../components/Back';
 import { getClub, getClubs, getLeagues, getMarket, getPlayer, getRankings, getWeek, loadInactive, supportsInactive } from '../lib/data';
-import { credits, day, int, MINUS, ordinal, signedInt } from '../lib/format';
+import { day, int, MINUS, ordinal, signedInt, marketValue } from '../lib/format';
 import { useMedia } from '../lib/prefs';
 import { href, navigate, rankingsHash, slug } from '../lib/router';
 import { useWallet } from '../lib/store';
@@ -45,7 +45,7 @@ export function Week() {
 type What = 'players' | 'clubs' | 'leagues';
 const SORTS: Record<string, [string, (p: any) => number]> = {
   rating: ['OpenElo', (p) => p.rating], week: ['Last match', (p) => p.week], season: ['This season', (p) => p.season], age: ['Youngest', (p) => -p.age],
-  price: ['Price', (p) => p.price], rising: ['Price rising this week', (p) => p.priceWeek], value: ['Payout for the price', (p) => p.payoutDay / p.price],
+  price: ['Market value', (p) => p.mv], rising: ['Price rising this week', (p) => p.priceWeek], value: ['Payout for the price', (p) => p.payoutDay / p.price],
 };
 export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagues'; params?: Record<string, string> }) {
   const w = useWallet();
@@ -56,7 +56,7 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
   // keep the view in the address, so it can be linked (replaceState: no history entry, no scroll)
   useEffect(() => { if (preset) return; const h = rankingsHash({ by: what === 'players' ? '' : what, sort: sort === 'rating' ? '' : sort, q: slug(q), league, club, pos: slug(pos), age, watched, mine, inactive }); if (h !== location.hash) history.replaceState(history.state, '', h); }, [preset, what, sort, q, league, club, pos, age, watched, mine, inactive]);
   const R = useMemo(() => getRankings(), [inactive]); const M = useMemo(() => new Map(getMarket().players.map((m: any) => [m.id, m])), []);
-  const players = useMemo(() => R.players.map((p: any) => { const m: any = M.get(p.id); return { ...p, price: m?.price ?? 0, priceWeek: m?.week ?? 0, payoutDay: m?.payoutDay ?? 0, spark: m?.spark ?? [0, 0] }; }), [R, M]);
+  const players = useMemo(() => R.players.map((p: any) => { const m: any = M.get(p.id); return { ...p, price: m?.price ?? 0, mv: m?.value ?? 0, priceWeek: m?.week ?? 0, payoutDay: m?.payoutDay ?? 0, spark: m?.spark ?? [0, 0] }; }), [R, M]);
   const clubsAll = useMemo(() => getClubs(), []); const L = useMemo(() => getLeagues(), []);
   const leagues = [...new Map(players.map((p: any) => [p.leagueId, p.league])).entries()] as [string, string][];
   const clubsIn = ([...new Map(players.filter((p: any) => !league || p.leagueId === league).map((p: any) => [p.clubId, p.club])).entries()] as [string, string][]).sort((a, b) => a[1].localeCompare(b[1]));
@@ -97,14 +97,14 @@ export function Rankings({ preset, params = {} }: { preset?: 'watching' | 'leagu
         <p className="small muted">{int(list.length)} {list.length === 1 ? 'player' : 'players'}{market ? '. Prices are simulated on play credits.' : ''}</p>
         {list.length === 0 ? <p className="empty">{watched ? 'You’re not watching anyone yet. Open a player and press Watch to follow him here.' : mine ? 'You don’t hold any shares yet. Open a player to buy some.' : 'No player matches these filters. Clear one to see more.'}</p> : (
           <div style={{ overflowX: 'auto' }}><table>
-            <thead><tr><th>#</th><th>Player</th><th className="hide-phone">Club</th><th className="num">OpenElo</th><th className="num hide-phone">Last match</th><th className="num hide-phone">Season</th><th className="num">{market ? 'Price' : 'Age'}</th><th className="num hide-phone">{market ? 'Pays a day' : 'Price'}</th></tr></thead>
+            <thead><tr><th>#</th><th>Player</th><th className="hide-phone">Club</th><th className="num">OpenElo</th><th className="num hide-phone">Last match</th><th className="num hide-phone">Season</th><th className="num">{market ? 'Market value' : 'Age'}</th><th className="num hide-phone">{market ? 'Pays a day' : 'Market value'}</th></tr></thead>
             <tbody>{list.slice(0, limit).map((p: any, i: number) => (
               <tr key={p.id} className={`row ${p.active === false ? 'inactive' : ''}`} onClick={go(href.player(p.id))}>
                 <td className="faint">{p.active === false ? '\u2013' : sort === 'rating' && !q && !league && !club && !pos && !age && !watched && !mine ? p.rank : i + 1}</td>
                 <td><a href={href.player(p.id)}>{p.name}</a>{p.active === false && <span className="tag">Inactive</span>}<span className="tiny faint" style={{ display: 'block' }}>{p.position}<span className="hide-desk">, <Crest name={p.club} />{p.club}</span></span></td>
                 <td className="hide-phone muted"><a href={href.club(p.clubId)}><Crest name={p.club} />{p.club}</a></td>
                 <td className="num rating">{int(p.rating)}</td><td className="num hide-phone"><Change v={p.week} fmt={signedInt} /></td><td className="num hide-phone"><Change v={p.season} fmt={signedInt} /></td>
-                <td className="num">{market ? credits(p.price) : p.age}</td><td className="num hide-phone">{market ? p.payoutDay.toFixed(4) : credits(p.price)}</td>
+                <td className="num">{market ? marketValue(p.mv) : p.age}</td><td className="num hide-phone">{market ? p.payoutDay.toFixed(4) : marketValue(p.mv)}</td>
               </tr>))}</tbody>
           </table></div>)}
         {list.length > limit && <button type="button" className="btn press" style={{ alignSelf: 'center' }} onClick={() => setLimit((l) => l + 120)}>Show more players</button>}

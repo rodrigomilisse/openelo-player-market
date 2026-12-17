@@ -37,7 +37,7 @@ function MoreMenu({ onClose, inSheet = false }: { onClose: () => void; inSheet?:
       {MORE.map(([h, l]) => <a key={h} href={h} role="menuitem" onClick={onClose}>{l}</a>)}
       <a href={href.about} role="menuitem" onClick={() => { onClose(); setTimeout(() => document.getElementById('terms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200); }}>Terms and privacy</a>
       <hr />
-      <button type="button" role="menuitem" onClick={() => { reset().then(() => toast('Play credits reset to 1,000.00. Holdings and orders cleared.')); onClose(); }}>Reset play credits</button>
+      <button type="button" role="menuitem" onClick={() => { reset().then(() => toast('Play credits reset to 10,000.00. Holdings and orders cleared.')); onClose(); }}>Reset play credits</button>
     </div>
   );
 }
