@@ -27,6 +27,7 @@ import com.openelo.market.common.Id;
 import com.openelo.market.ledger.IAccount;
 import com.openelo.market.ledger.Ledger;
 import com.openelo.market.ledger.Posting;
+import com.openelo.market.pricing.MarketMoney;
 import com.openelo.market.trading.MarketTransactionRepository;
 import com.openelo.market.trading.Platform;
 
@@ -59,6 +60,8 @@ public class DividendService {
 
 	private final Ledger ledger;
 
+	private final MarketMoney marketMoney;
+
 	private final Platform platform;
 
 	private final MarketTransactionRepository transactions;
@@ -76,7 +79,8 @@ public class DividendService {
 	DividendService(JdbcClient jdbc, Ledger ledger, Platform platform, MarketTransactionRepository transactions,
 			TransactionTemplate tx, @Value("${openelo.ratings.url:http://rating-api:8082}") String ratingsUrl,
 			@Value("${openelo.dividends.daily-rate:0.0035}") double dailyRate,
-			@Value("${openelo.dividends.rating-scale:96}") double scale) {
+			@Value("${openelo.dividends.rating-scale:96}") double scale, MarketMoney marketMoney) {
+		this.marketMoney = marketMoney;
 		this.jdbc = jdbc;
 		this.ledger = ledger;
 		this.platform = platform;
@@ -124,6 +128,8 @@ public class DividendService {
 					.param("payout", plan.payout()).param("paid", paid).param("w", plan.totalWeight())
 					.param("h", (int) plan.amounts().keySet().stream().map(Holding::userId).distinct().count())
 					.param("now", java.sql.Timestamp.from(now)).update();
+			// ADR-0023: the money in each player as of this payout; the next day's mint prices read it
+			marketMoney.snapshot(now, bestAsks());
 			if (paid == 0) {
 				return;
 			}
@@ -204,6 +210,17 @@ public class DividendService {
 
 	double weight(long rating) {
 		return Math.pow(2, rating / scale);
+	}
+
+	// each player's cheapest resting sell on the book
+	private Map<UUID, Long> bestAsks() {
+		Map<UUID, Long> asks = new HashMap<>();
+		jdbc.sql("""
+				SELECT o.share_id, min(o.limit_price) FROM open_orders oo JOIN limit_orders o ON o.id = oo.order_id
+				WHERE o.side = 'SELL' GROUP BY o.share_id""").query(rs -> {
+					asks.put(rs.getObject(1, UUID.class), rs.getLong(2));
+				});
+		return asks;
 	}
 
 	private List<Holding> holdings() {

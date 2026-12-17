@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.openelo.market.pricing.MarketValue;
 import com.openelo.market.pricing.Quoter;
 import com.openelo.market.projection.MarketReads.*;
 
@@ -34,7 +35,10 @@ class MarketReadController {
 
 	private final Clock clock;
 
-	MarketReadController(MarketReads reads, Quoter quoter, Clock clock) {
+	private final MarketValue marketValue;
+
+	MarketReadController(MarketReads reads, Quoter quoter, Clock clock, MarketValue marketValue) {
+		this.marketValue = marketValue;
 		this.reads = reads;
 		this.quoter = quoter;
 		this.clock = clock;
@@ -63,7 +67,7 @@ class MarketReadController {
 	@GetMapping("market/config")
 	Map<String, Object> config() {
 		return Map.of("creditUnit", Quoter.CREDIT_UNIT, "tick", quoter.getTick(), "firstMintPrice", reads.firstMintPrice(),
-				"valueParts", Quoter.VALUE_PARTS);
+				"valuePerUnit", marketValue.valuePerUnit(), "totalValue", marketValue.totalValue());
 	}
 
 	@GetMapping("market/shares")

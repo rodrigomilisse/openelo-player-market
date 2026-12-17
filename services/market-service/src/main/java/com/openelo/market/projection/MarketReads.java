@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.openelo.market.common.IAsset;
 import com.openelo.market.common.Id;
+import com.openelo.market.pricing.MarketValue;
 import com.openelo.market.pricing.Quote;
 import com.openelo.market.pricing.Quoter;
 import com.openelo.market.pricing.ShareService;
@@ -36,30 +37,26 @@ public class MarketReads {
 
 	private final TransactionTemplate transactions;
 
-	private volatile Long firstMintPrice;
+	private final MarketValue marketValue;
 
-	MarketReads(JdbcClient jdbc, Quoter quoter, ShareService shareService, TransactionTemplate transactions) {
+	MarketReads(JdbcClient jdbc, Quoter quoter, ShareService shareService, TransactionTemplate transactions,
+			MarketValue marketValue) {
+		this.marketValue = marketValue;
 		this.jdbc = jdbc;
 		this.quoter = quoter;
 		this.shareService = shareService;
 		this.transactions = transactions;
 	}
 
-	// What the first share of a player nobody holds costs: every player starts at the same price
-	// (ADR-0019 decision 1). Quoted on a share opened in a transaction that is rolled back, so it is
-	// exactly what the curve would charge and leaves nothing behind. At supply 0 the price is the start
-	// price whatever the market's size (ADR-0023 scales only the slope), so it is computed once.
+	// What the first part of a player nobody holds costs right now: quoted on a share opened in a
+	// transaction that is rolled back, so it is exactly what the curve would charge and leaves nothing
+	// behind. It changes with the money in the market (ADR-0023), so it is not cached.
 	public long firstMintPrice() {
-		Long price = firstMintPrice;
-		if (price == null) {
-			price = transactions.execute(status -> {
-				status.setRollbackOnly();
-				Quote q = quoter.quoteMint(shareService.listShare(), 1);
-				return Math.addExact(q.backing(), q.revenue());
-			});
-			firstMintPrice = price;
-		}
-		return price;
+		return transactions.execute(status -> {
+			status.setRollbackOnly();
+			Quote q = quoter.quoteMint(shareService.listShare(), 1);
+			return Math.addExact(q.backing(), q.revenue());
+		});
 	}
 
 	public record MintQuote(String side, long shares, long backing, long revenue, long total, long averagePrice) {
@@ -125,6 +122,13 @@ public class MarketReads {
 		return Math.addExact(q.backing(), q.revenue());
 	}
 
+	// ADR-0023: a player's shown value comes from his cheapest resting sell, the next part on the curve or
+	// a holder's ask below it.
+	private long value(UUID share, Long bestAsk) {
+		long mint = quoter.marginalPrice(new Id<IAsset>(share));
+		return marketValue.value(bestAsk == null ? mint : Math.min(mint, bestAsk));
+	}
+
 	// There is no redemption (ADR-0021, owner's decision 2026-12-03): the curve never buys shares back.
 	private Long nextRedeem(UUID share, long supply) {
 		return null;
@@ -170,7 +174,7 @@ public class MarketReads {
 			rows.add(new ShareRow(share, rs.getString(2), rs.getTimestamp(3).toInstant(), supply, nextMint(share),
 					nextRedeem(share, supply), b[0] == 0 ? null : b[0], b[1] == 0 ? null : b[1],
 					l == null ? null : (Long) l[0], l == null ? null : (Instant) l[1], holders.getOrDefault(share, 0),
-					quoter.value(new Id<IAsset>(share))));
+					value(share, b[1] == 0 ? null : b[1])));
 		});
 		return rows;
 	}

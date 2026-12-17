@@ -105,8 +105,8 @@ class MarketReadEndpointsTests {
 		assertEquals(120000, row.get("lastPrice").asLong());
 		assertEquals(2, row.get("holders").asInt());
 		long value = row.get("value").asLong();
-		assertEquals(0, value % 1_000_000, "value is the marginal price × 1,000,000");
-		assertTrue(value > 2_000L * 1_000_000, "above an unheld player's 2M once parts are minted");
+		assertEquals(0, value % 800_000, "value is the cheapest resting sell × 800,000 (ADR-0023)");
+		assertTrue(value >= 2_400_000, "never below a player nobody backs");
 
 		JsonNode prices = get("/market/shares/" + share + "/prices");
 		assertEquals("trade", prices.get(0).get("kind").asString());
@@ -143,7 +143,10 @@ class MarketReadEndpointsTests {
 		assertEquals(400, send("GET", "/curve/shares/" + share + "/quote?side=UP&amount=1", null).statusCode());
 		JsonNode config = get("/market/config");
 		assertEquals(1000, config.get("creditUnit").asLong());
-		assertEquals(2200, config.get("firstMintPrice").asLong(), "2 credits on the bare curve plus the 10% mint fee");
-		assertEquals(1_000_000, config.get("valueParts").asLong());
+		long first = config.get("firstMintPrice").asLong();
+		assertTrue(first >= 3 && first <= 100_000 * 12 / 10,
+				"between a player nobody backs and the whole market, plus fee and heat: " + first);
+		assertEquals(800_000, config.get("valuePerUnit").asLong());
+		assertEquals(80_000_000_000L, config.get("totalValue").asLong());
 	}
 }

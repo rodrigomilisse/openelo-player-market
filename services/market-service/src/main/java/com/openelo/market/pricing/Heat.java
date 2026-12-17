@@ -1,7 +1,6 @@
 package com.openelo.market.pricing;
 
 import java.math.BigInteger;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,54 +10,55 @@ import org.springframework.stereotype.Component;
 import com.openelo.market.common.IAsset;
 import com.openelo.market.common.Id;
 
+// ADR-0023: heat in money terms. A player's heat is HEAT_K × (base credits minted into him in the last
+// 30 days ÷ the money in the market), and it builds credit by credit within an order, so the premium of
+// an order paying Δ base credits on top of R already minted in the window is
+//   HEAT_K × (2 R Δ + Δ²) ÷ (2 D)
+// with D the money in the market once the order is in (at least one whole part's price). Counting the
+// order in D keeps a small market from being all heat; it also means splitting an order can only cost
+// more, never less. Rounded up.
 @Component
 final class Heat implements QuoteComponent {
 
 	private static final Duration WINDOW = Duration.ofDays(30);
 
-	// heat is a number in which HEAT_SCALE means 100%
-	private static final long HEAT_SCALE = Curve.PRICE_UNIT;
+	// minting 5% of the market's money into a player within the window adds 1% heat (placeholder)
+	private static final long HEAT_K_NUMERATOR = 1;
 
-	// at the reference market size each share minted in the window adds 0.1% of heat. Scaled by
-	// reference ÷ current like the curve's slope (ADR-0023): a bigger market mints more parts of a
-	// player for the same share of its money, so each part must add proportionally less heat.
-	private static final long HEAT_RATE_AT_REFERENCE = Math.divideExact(Curve.PRICE_UNIT, 1000);
+	private static final long HEAT_K_DENOMINATOR = 5;
 
-	private final ShareService shareService;
+	private final MarketMoney money;
 
-	private final MarketScale scale;
+	private final Curve curve;
 
 	private final Clock clock;
 
-	Heat(ShareService shareService, MarketScale scale, Clock clock) {
-		this.shareService = shareService;
-		this.scale = scale;
+	Heat(MarketMoney money, Curve curve, Clock clock) {
+		this.money = money;
+		this.curve = curve;
 		this.clock = clock;
 	}
 
-	// TODO revisit how the heat is calculated (see the pricing README)
-	// Naturally: every share pays its price times its heat, out of HEAT_SCALE. A share's heat is
-	// HEAT_RATE_AT_REFERENCE × reference ÷ current for each share before it (the ones minted inside the
-	// window plus the ones ahead of it in the same order). With every price written as
-	// (price × current), the premium is
-	//   HEAT_RATE_AT_REFERENCE × reference × Σ (price × current) × (recent + i) ÷ (current² × HEAT_SCALE),
-	// summed exactly and rounded up once.
 	@Override
 	public long walkUp(Id<IAsset> share, long shareAmount) {
-		long recentShares = shareService.getMintedSince(share, currentWindowStart());
-		long supply = shareService.getSupply(share);
-		return premium(supply, shareAmount, recentShares, scale.factor());
+		long paid = curve.walkUp(share, shareAmount);
+		long recent = money.mintedSince(share.value(), clock.instant().minus(WINDOW));
+		Proportional.State s = money.state(share);
+		long before = Math.addExact(Math.addExact(s.own(), s.others()), s.today());
+		long market = Math.max(Math.addExact(before, paid), MarketValue.WHOLE_PRICE);
+		return premium(paid, recent, market);
 	}
 
-	static long premium(long supply, long shareAmount, long recentShares, MarketScale.Factor factor) {
-		BigInteger current = BigInteger.valueOf(factor.current());
-		BigInteger numerator = BigInteger.valueOf(HEAT_RATE_AT_REFERENCE).multiply(BigInteger.valueOf(factor.reference()))
-				.multiply(Curve.scaledSumTimesIndex(supply, shareAmount, recentShares, factor));
-		BigInteger denominator = current.multiply(current).multiply(BigInteger.valueOf(HEAT_SCALE));
-		return Curve.divide(numerator, denominator, RoundingMode.CEILING);
+	static long premium(long paid, long recent, long market) {
+		BigInteger d = BigInteger.valueOf(paid);
+		BigInteger numerator = BigInteger.valueOf(HEAT_K_NUMERATOR)
+				.multiply(BigInteger.TWO.multiply(BigInteger.valueOf(recent)).multiply(d).add(d.multiply(d)));
+		BigInteger denominator = BigInteger.valueOf(HEAT_K_DENOMINATOR).multiply(BigInteger.TWO).multiply(BigInteger.valueOf(market));
+		BigInteger[] qr = numerator.divideAndRemainder(denominator);
+		return qr[0].add(qr[1].signum() > 0 ? BigInteger.ONE : BigInteger.ZERO).longValueExact();
 	}
 
-	// redeem pays the base curve only (ADR-0010 §5)
+	// no redemption (ADR-0021)
 	@Override
 	public long walkDown(Id<IAsset> share, long shareAmount) {
 		return 0;
@@ -67,10 +67,5 @@ final class Heat implements QuoteComponent {
 	@Override
 	public QuoteRole role() {
 		return QuoteRole.REVENUE;
-	}
-
-	// the start of the window that is open now
-	private Instant currentWindowStart() {
-		return clock.instant().minus(WINDOW);
 	}
 }

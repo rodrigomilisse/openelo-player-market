@@ -1,7 +1,5 @@
 package com.openelo.market.pricing;
 
-import java.math.BigInteger;
-
 import org.springframework.stereotype.Component;
 
 @Component
@@ -12,13 +10,13 @@ final class TradeFee {
 	// 5% of the scale, written as a division of the price unit so the rate stays an integer
 	private static final long FEE_RATE = Math.divideExact(Curve.PRICE_UNIT, 20);
 
-	// The fee is whole when price × FEE_RATE is a multiple of FEE_SCALE; the smallest
-	// price step with that property is FEE_SCALE / gcd(FEE_SCALE, FEE_RATE).
-	static final long TICK = Math.divideExact(FEE_SCALE,
-			BigInteger.valueOf(FEE_SCALE).gcd(BigInteger.valueOf(FEE_RATE)).longValueExact());
+	// ADR-0023: any whole ledger unit is a valid limit price. Part prices span 1 : 40,000 between a
+	// player nobody backs and one who holds the whole market, so the book needs the finest step; the fee
+	// is rounded up instead of the price being forced onto a step that keeps it whole.
+	static final long TICK = 1;
 
 	long of(long tradeValue) {
 		long scaledFee = Math.multiplyExact(tradeValue, FEE_RATE);
-		return Math.divideExact(scaledFee, FEE_SCALE);
+		return Math.ceilDiv(scaledFee, FEE_SCALE);
 	}
 }

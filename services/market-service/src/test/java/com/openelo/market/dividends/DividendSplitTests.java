@@ -15,7 +15,7 @@ import com.openelo.market.dividends.DividendService.Rated;
 // The split of one day's payout, with no database: weights, inactive players, rounding.
 class DividendSplitTests {
 
-	private final DividendService service = new DividendService(null, null, null, null, null, "http://none", 0.0035, 96);
+	private final DividendService service = new DividendService(null, null, null, null, null, "http://none", 0.0035, 96, null);
 
 	private static Holding held(String player, long shares) {
 		return new Holding(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), player, shares);

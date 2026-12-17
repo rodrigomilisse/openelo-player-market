@@ -7,6 +7,7 @@ import com.openelo.market.ledger.Posting;
 import com.openelo.market.pricing.Quote;
 import com.openelo.market.pricing.ShareService;
 import java.util.ArrayList;
+import java.util.UUID;
 
 import com.openelo.market.trading.ATransaction;
 import com.openelo.market.trading.Platform;
@@ -18,6 +19,11 @@ import jakarta.persistence.Table;
 @Table(name = "mints")
 public class Mint extends ATransaction<Mint> {
 
+	// ADR-0023: the player and the base credits paid, so the money in each player can be summed
+	private UUID shareId;
+
+	private long baseCredits;
+
 	protected Mint() {
 
 	}
@@ -26,6 +32,8 @@ public class Mint extends ATransaction<Mint> {
 			Quote quote) {
 
 		this.postings = new ArrayList<>(4);
+		this.shareId = playerShare.value();
+		this.baseCredits = quote.backing();
 
 		// The share's own account issues the shares (its share balance is minus the supply). The credits
 		// all go to the dividend pool: with no redemption (ADR-0021) nothing would ever pay them out of the

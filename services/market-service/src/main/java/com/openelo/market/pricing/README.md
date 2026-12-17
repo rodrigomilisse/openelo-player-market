@@ -11,11 +11,11 @@ account is the ledger account whose id is the share's id (`ShareService`). Desig
 - [x] `Quoter.mint` / `Quoter.redeem` for a share and an amount
 - [x] Orders priced over the range they walk, not one price × amount
 - [x] Time as an injected `Clock`
-- [x] Base curve shape chosen: affine, slope scaled by the money in the market ([ADR-0023](../../../../../../../../../docs/adr/0023-curve-scaled-to-market-money.md)); constants are placeholders
-- [x] Heat: mint premium over the curve; every share minted in the window adds the same heat (linear), scaled with the slope (ADR-0023)
+- [x] Mint price chosen: directly proportional to the player's share of the money in the market, referenced to the last payout ([ADR-0023](../../../../../../../../../docs/adr/0023-mint-price-proportional-to-money.md)); constants are placeholders
+- [x] Heat: mint premium in money terms, the share of the market's money minted into the player in 30 days (ADR-0023)
 - [x] Heat building up share by share within an order
 - [x] Heat derived from mint history (nothing stored)
-- [x] Integer arithmetic only; each order component summed exactly in closed form and rounded once, up when the buyer pays (ADR-0023)
+- [x] Parts are the integral of 1 ÷ price (one logarithm, BigDecimal at fixed precision); every amount rounded up when the buyer pays (ADR-0023)
 - [ ] Cooling form chosen: hard window today, linear ramp as the smoother alternative
 - [x] Mint fee (mint only): 10% of the base curve cost as a placeholder
 - [ ] Constants (window, heat per share, fees) chosen from a target plus simulation
@@ -33,7 +33,7 @@ account is the ledger account whose id is the share's id (`ShareService`). Desig
 - [x] 24/7 continuous limit order book for P2P trading (resting GTC limit orders, matched on arrival at the resting price)
 - [ ] Curve and book as separate venues
 - [x] Escrow postings for open orders (one escrow account per trader, opened at sign-up)
-- [x] Taker-only P2P fee, lower than minting (5% placeholder; limit prices on a tick that keeps the fee whole)
+- [x] Taker-only P2P fee, lower than minting (5% placeholder, rounded up; any whole ledger unit is a valid limit price)
 - [ ] Curve quotes shown as depth; anonymous book; platform never trades
 
 ## Notes (proposed, not built)
