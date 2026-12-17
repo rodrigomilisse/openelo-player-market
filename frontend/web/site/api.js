@@ -100,7 +100,7 @@ async function shareOf(playerId, { list = false } = {}) {
 
 if (live) {
   const r = await get(paths.rankings);
-  const top = r.players.slice(0, 1000);
+  const top = r.players;   // every ranked player gets a market row: a missing row broke his page and hid his payout
   const listed = new Map();
   if (marketLive) {
     const shares = await mk('market/shares');
@@ -119,7 +119,8 @@ if (live) {
       ? [{ date: r.asOf, price: now }, { date: r.asOf, price: now }]
       : simulatedPrice(p.id, [...Array(9).fill(ratings[0]).map((x, i) => x + (ratings[1] - x) * i / 9), ratings[1], ratings[2]], Array(11).fill(r.asOf));
     return { id: p.id, name: p.name, rating: p.rating, position: p.position, club: { id: p.clubId, name: p.club, league: { name: p.league } }, price,
-      market: s ? { newShare: credits(s.mintPrice), holders: s.holders, heldShares: s.supply, value: s.value } : marketLive ? { newShare: firstMint, holders: 0, heldShares: 0, value: floorValue } : null };
+      market: s ? { newShare: credits(s.mintPrice), buyPrice: credits(Math.min(s.bestAsk ?? Infinity, s.mintPrice)), holders: s.holders, heldShares: s.supply, value: s.value }
+        : marketLive ? { newShare: firstMint, buyPrice: firstMint, holders: 0, heldShares: 0, value: floorValue } : null };
   });
   mock.useMarketWorld({ players, ranked: players, asOf: r.asOf });
 }
@@ -175,7 +176,7 @@ let marketList = null;
 /* Market value (ADR-0023): a player's share of the money in the market × the market's fixed total, from the
    server. The mock world has no such total, so there it is the simulated price × the live market's ratio. */
 const MOCK_VALUE_PER_CREDIT = 250000;
-const withValue = (m) => ({ ...m, players: m.players.map((x) => (x.value == null ? { ...x, value: Math.round((x.price || 0) * MOCK_VALUE_PER_CREDIT) } : x)) });
+const withValue = (m) => ({ ...m, players: m.players.map((x) => ({ ...x, value: x.value ?? Math.round((x.price || 0) * MOCK_VALUE_PER_CREDIT), buyPrice: x.buyPrice ?? Math.min(x.price || Infinity, x.newShare || Infinity) })) });
 export async function getMarket() {
   if (!marketLive) return withValue(mock.market());
   if (!marketList) {
@@ -191,10 +192,10 @@ export async function getBook(id) {
   const row = (await getMarket()).players.find((x) => x.id === id);
   const share = await shareOf(id);
   const firstMint = credits(marketConfig.firstMintPrice || 0);
-  if (!share) return { ...(row || {}), price: row?.price ?? firstMint, newShare: firstMint, asks: [], bids: [], listed: false };
+  if (!share) return { payoutDay: 0, ...(row || {}), price: row?.price ?? firstMint, newShare: firstMint, buyPrice: firstMint, asks: [], bids: [], listed: false };
   const b = await mk(`market/shares/${share}/book?depth=20`);
   const level = (l) => ({ price: credits(l.price), shares: l.shares });
-  return { ...(row || {}), price: row?.price ?? credits(b.mintPrice), newShare: credits(b.mintPrice), redeem: b.redeemPrice == null ? null : credits(b.redeemPrice),
+  return { payoutDay: 0, ...(row || {}), price: row?.price ?? credits(b.mintPrice), newShare: credits(b.mintPrice), buyPrice: credits(Math.min(b.asks[0]?.price ?? Infinity, b.mintPrice)), redeem: b.redeemPrice == null ? null : credits(b.redeemPrice),
     asks: b.asks.map(level), bids: b.bids.map(level), listed: true };
 }
 
