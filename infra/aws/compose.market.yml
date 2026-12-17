@@ -14,6 +14,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       OPENELO_CORS_ORIGINS: ${OPENELO_CORS_ORIGINS:-}
       OPENELO_CLOCK_MODE: system
+      # ADR-0023: every mint moves every price at once (the reference is re-read on each mint). Owner: keep on.
+      OPENELO_MARKET_LIVE_PRICES: "true"
       # Mail (Gmail for the beta). All empty means sending is off. The password only ever lives in .env on the box.
       OPENELO_SMTP_HOST: ${OPENELO_SMTP_HOST:-}
       OPENELO_SMTP_PORT: ${OPENELO_SMTP_PORT:-587}

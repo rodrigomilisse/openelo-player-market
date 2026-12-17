@@ -46,7 +46,7 @@ public class MarketMoney {
 
 	private final boolean live;
 
-	MarketMoney(JdbcClient jdbc, Proportional proportional, @Value("${openelo.market.live-prices:false}") boolean live) {
+	MarketMoney(JdbcClient jdbc, Proportional proportional, @Value("${openelo.market.live-prices:true}") boolean live) {
 		this.jdbc = jdbc;
 		this.proportional = proportional;
 		this.live = live;
