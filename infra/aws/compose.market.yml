@@ -14,6 +14,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       OPENELO_CORS_ORIGINS: ${OPENELO_CORS_ORIGINS:-}
       OPENELO_CLOCK_MODE: system
+      # Owner-only admin view (GET admin/users, admin/waitlist); off when empty. The token lives only in .env on the box.
+      OPENELO_ADMIN_TOKEN: ${OPENELO_ADMIN_TOKEN:-}
       # ADR-0023: every mint moves every price at once (the reference is re-read on each mint). Owner: keep on.
       OPENELO_MARKET_LIVE_PRICES: "true"
       # Mail (Gmail for the beta). All empty means sending is off. The password only ever lives in .env on the box.
