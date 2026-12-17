@@ -4,16 +4,17 @@ import { Footer, Palette, PhoneTabs, TopBar } from './components/Shell';
 import { Toasts } from './components/ui';
 import { About } from './pages/About';
 import { Account } from './pages/Auth';
+import { WaitlistPopup } from './components/Waitlist';
 import './lib/auth';
 import { Club, Compare, Rankings, Week } from './pages/Browse';
 import { Player } from './pages/Player';
 import { Lab } from './pages/Lab';
 import { Portfolio } from './pages/Portfolio';
-import { useTheme } from './lib/prefs';
 import { href, navigate, useRoute } from './lib/router';
 
 function Page() {
-  const route = useRoute(); const [theme, setTheme] = useTheme(); const [palette, setPalette] = useState(false);
+  useEffect(() => { document.documentElement.setAttribute('data-theme', 'dark'); }, []);   // dark only
+  const route = useRoute(); const [palette, setPalette] = useState(false);
   useEffect(() => { const k = (e: KeyboardEvent) => { const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement; if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); setPalette(true); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   useEffect(() => { const c = (e: MouseEvent) => { const a = (e.target as Element).closest?.('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; const h = a.getAttribute('href')!; if (h === '#main') return; e.preventDefault(); navigate(h); }; document.addEventListener('click', c); return () => document.removeEventListener('click', c); }, []);
   // each page reads its data synchronously, so it is loaded (from rating-service and market-service) before the page shows
@@ -41,10 +42,11 @@ function Page() {
   }
   return (<>
     <a href="#main" className="sr" onFocus={(e) => e.currentTarget.classList.remove('sr')} onBlur={(e) => e.currentTarget.classList.add('sr')} onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-    <TopBar route={route} onSearch={() => setPalette(true)} theme={theme} setTheme={setTheme} />
+    <TopBar route={route} onSearch={() => setPalette(true)} />
     <main id="main" tabIndex={-1} key={ver}>{body}</main>
     <Footer />
-    <PhoneTabs route={route} theme={theme} setTheme={setTheme} />
+    <PhoneTabs route={route} />
+    <WaitlistPopup page={route.page} />
     <Palette open={palette} onClose={() => setPalette(false)} />
   </>);
 }

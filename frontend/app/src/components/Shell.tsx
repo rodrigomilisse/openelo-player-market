@@ -1,9 +1,7 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { Coin } from './Coin';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { search } from '../lib/data';
 import { int } from '../lib/format';
-import type { Theme } from '../lib/prefs';
 import { href, type Route } from '../lib/router';
 import { reset, useWallet } from '../lib/store';
 import { useSession } from '../lib/auth';
@@ -15,6 +13,7 @@ const Icon = {
   rank: <path d="M3 3v18h18M7 16v-5M12 16V8M17 16v-8" />,
   wallet: <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M18 12h3v4h-3a2 2 0 0 1 0-4z" />,
   lab: <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
@@ -28,57 +27,45 @@ const PRIMARY: [string, string, keyof typeof Icon, string[]][] = [
   [href.portfolio, 'Portfolio', 'wallet', ['portfolio']],
   [href.lab, 'Lab', 'lab', ['lab', 'dividends']],
 ];
-const MORE: [string, string][] = [[href.watching, 'Players you watch'], [href.leagues, 'Leagues'], [href.compare(), 'Compare two players'], [href.account, 'Account'], [href.about, 'How it works and about']];
+const MORE: [string, string][] = [[href.account, 'Account'], [href.about, 'How it works and about']];
 
-function MoreMenu({ onClose, theme, setTheme, inSheet = false }: { onClose: () => void; theme: Theme; setTheme: (t: Theme) => void; inSheet?: boolean }) {
+function MoreMenu({ onClose, inSheet = false }: { onClose: () => void; inSheet?: boolean }) {
   const ref = useRef<HTMLDivElement>(null); const toast = useToast();
   useEffect(() => { ref.current?.querySelector<HTMLElement>('a,button')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); const c = (e: MouseEvent) => { const t = e.target as Element; if (!ref.current?.contains(t) && !t.closest?.('[data-more-toggle]')) onClose(); }; addEventListener('keydown', k); if (!inSheet) setTimeout(() => addEventListener('click', c)); return () => { removeEventListener('keydown', k); removeEventListener('click', c); }; }, [onClose, inSheet]);
-  const next: Theme = theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark';
   return (
     <div ref={ref} className={inSheet ? 'menu-list' : 'menu'} role="menu">
       {MORE.map(([h, l]) => <a key={h} href={h} role="menuitem" onClick={onClose}>{l}</a>)}
+      <a href={href.about} role="menuitem" onClick={() => { onClose(); setTimeout(() => document.getElementById('terms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200); }}>Terms and privacy</a>
       <hr />
-      <button type="button" role="menuitem" onClick={() => setTheme(next)}>Theme: {theme === 'system' ? 'follows your device' : theme}</button>
       <button type="button" role="menuitem" onClick={() => { reset().then(() => toast('Play credits reset to 1,000.00. Holdings and orders cleared.')); onClose(); }}>Reset play credits</button>
     </div>
   );
 }
 
-export function TopBar({ route, onSearch, theme, setTheme }: { route: Route; onSearch: () => void; theme: Theme; setTheme: (t: Theme) => void }) {
+export function TopBar({ route, onSearch }: { route: Route; onSearch: () => void }) {
   const w = useWallet(); const session = useSession(); const [more, setMore] = useState(false);
   return (
     <header className="top">
       <div className="in">
-        <a href={href.week} className="mark">OpenElo</a>
+        <a href={href.week} className="mark"><Coin size={24} />OpenElo</a>
         <nav className="nav" aria-label="Main">
           {PRIMARY.map(([h, l, , pages]) => <a key={h} href={h} aria-current={pages.includes(route.page) ? 'page' : undefined}>{l}</a>)}
-          <span className="more-wrap rel"><button type="button" data-more-toggle aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)}>More</button>{more && <MoreMenu onClose={() => setMore(false)} theme={theme} setTheme={setTheme} />}</span>
         </nav>
         <span className="spacer" />
         <button type="button" className="searchbtn" onClick={onSearch}><Svg d={Icon.search} />Search players and clubs<kbd>{'⌘'}K</kbd></button>
         <button type="button" className="iconbtn hide-desk" aria-label="Search players and clubs" onClick={onSearch}><Svg d={Icon.search} /></button>
-        <button type="button" className="iconbtn" aria-label={`Theme: ${theme}. Switch theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark')}><Svg d={theme === 'light' ? Icon.sun : Icon.moon} /></button>
-        <span className="bal">Play credits <b><Live value={w.cents / 100} /></b></span>
+        <span className="bal"><Coin size={16} />Play credits <b><Live value={w.cents / 100} /></b></span>
         <a className="acct-link" href={href.account} aria-current={route.page === 'account' ? 'page' : undefined} title={session ? `Signed in as ${session.email}` : 'Sign in or create an account'}>{session ? session.email.split('@')[0] : 'Sign in'}</a>
+        <span className="more-wrap rel"><button type="button" className="iconbtn" data-more-toggle aria-label="Menu" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)}><Svg d={Icon.menu} /></button>{more && <MoreMenu onClose={() => setMore(false)} />}</span>
       </div>
     </header>
   );
 }
 
-export function PhoneTabs({ route, theme, setTheme }: { route: Route; theme: Theme; setTheme: (t: Theme) => void }) {
-  const [more, setMore] = useState(false);
+export function PhoneTabs({ route }: { route: Route }) {
   return (
     <nav className="tabs" aria-label="Main">
       {PRIMARY.map(([h, l, i, pages]) => <a key={h} href={h} aria-current={pages.includes(route.page) ? 'page' : undefined}><Svg d={Icon[i]} />{l}</a>)}
-      <button type="button" aria-expanded={more} onClick={() => setMore(true)}><Svg d={Icon.more} />More</button>
-      {createPortal(<AnimatePresence>{more && (
-        <div className="sheet-wrap">
-          <motion.div className="scrim" onClick={() => setMore(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-          <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }} role="dialog" aria-modal="true" aria-label="More"
-            drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.05, bottom: 0.6 }} onDragEnd={(_, i) => { if (i.offset.y > 100 || i.velocity.y > 500) setMore(false); }}>
-            <div className="grab" aria-hidden="true" /><MoreMenu inSheet onClose={() => setMore(false)} theme={theme} setTheme={setTheme} />
-          </motion.div>
-        </div>)}</AnimatePresence>, document.body)}
     </nav>
   );
 }

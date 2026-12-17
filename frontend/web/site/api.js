@@ -358,6 +358,8 @@ export function toggleWatch(id) {
 export const getAuth = () => ({ available: marketLive, signedIn: !!session.signedIn, email: session.email || null });
 const signedAs = async (r) => { session = { signedIn: true, userId: r.userId, email: r.email }; userId = r.userId; remember(userId); await refreshAccount(); return getAuth(); };
 export const signUpAccount = async (email, password) => signedAs(await send('POST', 'auth/signup', { email, password, userId }));
+/* The real-money launch interest list (market backend only). Signed in, the backend mails the account's own email. */
+export const joinWaitlist = async (entry) => { if (!marketLive && !MARKET) throw Object.assign(new Error('no backend'), { status: 0 }); return send('POST', 'waitlist', entry); };
 export const signIn = async (email, password) => signedAs(await send('POST', 'auth/login', { email, password }));
 export async function signOut() {
   await send('POST', 'auth/logout').catch(() => null);

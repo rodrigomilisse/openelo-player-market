@@ -79,7 +79,7 @@ export function shell() {
     </filter></svg>`);
   wireLight();
   header.innerHTML = `
-    <a class="logo" href="index.html">OpenElo</a>
+    <a class="logo" href="index.html"><img src="coin-token.svg" alt="" width="28" height="28">OpenElo</a>
     <nav aria-label="Main">${NAV.map(([href, label]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<button type="button" class="nav-more" data-more aria-expanded="false" aria-haspopup="true" aria-controls="more-menu">More</button></nav>
     <div class="header-end">
       <div class="search" role="search">

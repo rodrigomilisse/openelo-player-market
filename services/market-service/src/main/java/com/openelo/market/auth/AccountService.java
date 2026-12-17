@@ -51,6 +51,8 @@ public class AccountService {
 
 	private final BankService bank;
 
+	private final com.openelo.market.mail.Mailer mailer;
+
 	private final long playStartCredits;
 
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(11);
@@ -62,11 +64,12 @@ public class AccountService {
 	// email -> {failures, lockedUntil epoch ms}; in memory, which is enough for a single instance
 	private final Map<String, long[]> failures = new ConcurrentHashMap<>();
 
-	AccountService(JdbcClient jdbc, SignUp signUp, BankService bank,
+	AccountService(JdbcClient jdbc, SignUp signUp, BankService bank, com.openelo.market.mail.Mailer mailer,
 			@Value("${openelo.play.start-credits:10000}") long playStartCredits) {
 		this.jdbc = jdbc;
 		this.signUp = signUp;
 		this.bank = bank;
+		this.mailer = mailer;
 		this.playStartCredits = playStartCredits;
 	}
 
@@ -98,6 +101,15 @@ public class AccountService {
 		}
 		jdbc.sql("INSERT INTO credentials (user_id, email, password_hash, created_at) VALUES (:u, :e, :h, now())")
 				.param("u", userId).param("e", email).param("h", encoder.encode(password)).update();
+		mailer.send(email, "Your OpenElo account", """
+				Your OpenElo account is ready.
+
+				You can sign in with this email on any device and keep your play credits, players and orders.
+
+				Credits on the test market are play money with no value, and ratings are research ratings, not published ones. Nothing there is an offer of a financial product.
+
+				If you did not create this account, you can ignore this message.
+				""");
 		return new Opened(userId, email, newSession(userId));
 	}
 

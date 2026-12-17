@@ -22,7 +22,7 @@ export function About() {
         <details className="q"><summary>Is a rating a valuation?</summary><p>No. It measures how a player’s teams do and how much he plays, scores and gets picked. It is not a transfer fee or a market value.</p></details>
         <h2>About OpenElo</h2>
         <p>Player ratings today are opinions: scouts, votes, fantasy points, transfer fees. They can’t be checked and they disagree. OpenElo takes the idea that already works for teams and chess players and applies it to footballers using only what is public: who won, who played, for how long.</p>
-        <h2>Terms and privacy (draft)</h2>
+        <h2 id="terms" style={{ scrollMarginTop: 80 }}>Terms and privacy (draft)</h2>
         <p>This is a preview: the ratings come from a research data set, not published ratings, and credits are play money with no value. Nothing here is an offer of a financial product. Your practice account is kept on the test market, and an email and password are stored only if you create an account. Full terms and a privacy notice will be published before the market opens.</p>
       </div>
     </div>

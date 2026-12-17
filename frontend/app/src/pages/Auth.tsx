@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Segmented, useToast } from '../components/ui';
+import { WaitlistCard } from '../components/Waitlist';
 import { signIn, signOut, signUpAccount, useSession, WORDS } from '../lib/auth';
 
 /* Account, as on the deployed site: optional, email and password, one form with two modes. */
@@ -39,6 +40,7 @@ export function Account() {
           <p className="tiny faint">Preview: accounts are kept in this browser and passwords only as a hash. On the deployed site they live on the market service.</p>
         </form>
       )}
+      <WaitlistCard />
     </div>
   );
 }
